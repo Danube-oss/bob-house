@@ -1862,3 +1862,43 @@ h1 span {
   opacity: 0.6;
   cursor: wait;
 }
+
+/* =========================================================
+   SÉLECTEUR DE DIFFICULTÉ (YAKAZU & SUDOKU)
+   ========================================================= */
+.grid-game-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.diff-bar {
+  display: inline-flex;
+  gap: 8px;
+  background: #eaf6f3;
+  padding: 5px;
+  border-radius: 999px;
+  border: 1.5px solid #cde4de;
+}
+
+.diff-btn {
+  border: 0;
+  background: transparent;
+  color: #28616d;
+  padding: 7px 16px;
+  border-radius: 999px;
+  font: 800 0.84rem 'Nunito', sans-serif;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.diff-btn:hover:not(.active) {
+  background: rgba(8, 127, 157, 0.1);
+}
+
+.diff-btn.active {
+  background: #087f9d;
+  color: #ffffff;
+  box-shadow: 0 3px 0 #07566f;
+}

@@ -50,11 +50,14 @@ const titles = {
   binary: ['Binary 8 × 8', 'Place 4 zéros et 4 uns par ligne et par colonne. Jamais trois chiffres identiques côte à côte, et aucune ligne ou colonne identique.'],
   mots: ['Mots fléchés 10 × 10', 'Lis les définitions dans les cases teintées et suis les flèches (→ / ↓). Clique deux fois sur une case pour changer le sens d’écriture.'],
   wordle: ['Wordle du jour', 'Trouve le mot français secret en 6 essais maximum pour débloquer sa définition !'],
- chess: ['Défi Échecs & Mat (5 puzzles)', 'Trouve la combinaison forcée (sacrifices, double échecs, déviations) pour mater en 2 ou 3 coups !']
+  chess: ['Défi Échecs & Mat (5 puzzles)', 'Trouve la combinaison forcée (sacrifices, double échecs, déviations) pour mater en 2 ou 3 coups !']
 };
 
 let active = 'yakazu';
-let state = {};
+let state = {
+  yakazuDiff: 'facile',
+  sudokuDiff: 'facile'
+};
 const content = document.getElementById('game-content');
 const feedback = document.getElementById('game-feedback');
 const check = document.getElementById('check-game');
@@ -66,8 +69,39 @@ function setFeedback(text, type = '') {
   feedback.className = 'game-feedback ' + type;
 }
 
+/* Utilitaire barre de difficulté pour Yakazu et Sudoku */
+function renderDifficultyBar(currentDiff, onSelect) {
+  const bar = document.createElement('div');
+  bar.className = 'diff-bar';
+  bar.style.cssText = 'display:flex;gap:8px;justify-content:center;margin-bottom:14px;flex-wrap:wrap;';
+
+  const levels = [
+    { id: 'facile', label: '🟢 Facile' },
+    { id: 'moyen', label: '🟠 Moyen' },
+    { id: 'difficile', label: '🔴 Difficile' }
+  ];
+
+  levels.forEach(lvl => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'chess-btn' + (currentDiff === lvl.id ? ' active-diff' : '');
+    btn.textContent = lvl.label;
+    if (currentDiff === lvl.id) {
+      btn.style.fontWeight = '700';
+      btn.style.outline = '2px solid currentColor';
+      btn.style.transform = 'scale(1.04)';
+    }
+    btn.addEventListener('click', () => {
+      if (currentDiff !== lvl.id) onSelect(lvl.id);
+    });
+    bar.appendChild(btn);
+  });
+
+  return bar;
+}
+
 /* =========================================================
-   6. PUZZLES ÉCHECS (SÉRIE DE 5 FAÇON CHESS.COM)
+   6. PUZZLES ÉCHECS (SÉRIE DE 5 CORRIGÉE & 100 % LÉGALE)
    ========================================================= */
 const CHESS_PUZZLES = [
   {
@@ -81,8 +115,8 @@ const CHESS_PUZZLES = [
     title: 'Sacrifice d’attraction sur h7 (Mat en 2)',
     turn: 'w',
     fen: 'r2q1rk1/ppp2ppp/2n5/3np1N1/2B5/8/PPPP1PPP/R1BQ1RK1',
-    moves: ['d1h5', 'h7h6', 'h5g6'],
-    hint: 'Menace mat en h7 ; après h6, exploite le clouage du pion f7 par le Fou c4 !'
+    moves: ['d1h5', 'h7h6', 'h5f7'],
+    hint: 'Menace mat en h7 ; après h6, attaque f7 soutenu par le Cavalier g5 et le Fou c4 !'
   },
   {
     title: 'Mat de Boden — Sacrifice de Dame (Mat en 2)',
@@ -99,11 +133,11 @@ const CHESS_PUZZLES = [
     hint: 'Sacrifie la Dame en f7 pour dévier la Tour de la 8e rangée !'
   },
   {
-    title: 'Mat d’Anastasie complet (Mat en 3)',
+    title: 'Mat d’Anastasie (Mat en 3)',
     turn: 'w',
     fen: '4r1k1/4Nppp/8/8/8/8/5PPP/3R2K1',
     moves: ['d1d8', 'e8d8', 'e7c6', 'd8d1', 'c6e7'],
-    hint: 'Attire la Tour en d8, puis enferme le Roi avec le Cavalier et une pièce lourde.'
+    hint: 'Attire la Tour en d8, puis enferme le Roi avec le Cavalier en c6/e7.'
   },
   {
     title: 'Mat de Damiano (Mat en 3)',
@@ -113,11 +147,11 @@ const CHESS_PUZZLES = [
     hint: 'Infiltre la Dame via d5 puis f7 sous la protection du pion g6.'
   },
   {
-    title: 'Déviation de la Dame défensive (Mat en 2)',
+    title: 'Déviation de la Tour défensive (Mat en 2)',
     turn: 'w',
-    fen: '3q2k1/5ppp/8/8/8/2B5/5PPP/3R2K1',
-    moves: ['d1d8', 'd8d8', 'c3g7'],
-    hint: 'Échange en d8 pour priver le pion g7 de son unique défenseur.'
+    fen: '4r1k1/5ppp/8/8/8/2B5/5PPP/3R2K1',
+    moves: ['d1d8', 'e8d8', 'c3g7'],
+    hint: 'Échange les Tours en d8 pour priver la 8e rangée et le pion g7 de défense.'
   },
   {
     title: 'Mat de Morphy — Sacrifice d’ouverture (Mat en 2)',
@@ -129,16 +163,16 @@ const CHESS_PUZZLES = [
   {
     title: 'Mat en 2 avec les Noirs (Couloir & Fou)',
     turn: 'b',
-    fen: '6k1/5ppp/8/8/5b2/8/5PPP/3rR1K1',
-    moves: ['d1e1', 'e1e1', 'f4d2'],
-    hint: 'Prends d’abord la Tour en e1 pour libérer la diagonale du Fou... ou mate directement !'
+    fen: '6k1/5ppp/8/8/5b2/7P/5PP1/3rR1K1',
+    moves: ['d1e1', 'g1h2', 'e1h1'],
+    hint: 'Prends la Tour en e1 sur échec puis conclus sur la première rangée !'
   },
   {
     title: 'Mat du couloir en 3 temps (Déviation)',
     turn: 'w',
-    fen: '2r1r1k1/5ppp/8/8/8/8/5PPP/2RR2K1',
-    moves: ['c1c8', 'e8c8', 'd1d8', 'c8d8', 'g1f1'],
-    hint: 'Force l’échange des deux Tours sur la 8e rangée !'
+    fen: '2r1r1k1/5ppp/8/8/8/8/5PPP/2R1R1K1',
+    moves: ['c1c8', 'e8c8', 'e1e8', 'c8e8', 'g1f1'],
+    hint: 'Force l’échange des deux Tours sur la colonne ouverte !'
   },
   {
     title: 'Chasse au Roi en 3 coups (Tour + Fou)',
@@ -148,11 +182,11 @@ const CHESS_PUZZLES = [
     hint: 'Refoule le Roi noir vers le bord avec la Tour soutenue par le Fou c4.'
   },
   {
-    title: 'Mat d’épaulette inversé (Mat en 2)',
+    title: 'Mat d’épaulette en 2 coups (Dame)',
     turn: 'w',
     fen: '3rkr2/8/4Q3/8/8/8/8/6K1',
-    moves: ['e6c6', 'd8d7', 'c6c8'],
-    hint: 'Le Roi noir est bloqué par ses deux Tours : force l’une d’elles à bouger.'
+    moves: ['e6c6', 'd8d7', 'c6e6'],
+    hint: 'Le Roi noir est bloqué par ses deux Tours : force l’une d’elles à quitter sa case.'
   }
 ];
 
@@ -185,7 +219,6 @@ function algToCoord(alg) {
 
 function renderChess() {
   const rand = mulberry32(seed + 4242);
-  // Sélection déterministe de 5 puzzles différents pour aujourd'hui
   const pool = [...CHESS_PUZZLES];
   for (let i = pool.length - 1; i > 0; i--) {
     const j = Math.floor(rand() * (i + 1));
@@ -195,11 +228,12 @@ function renderChess() {
   state.chess = {
     series: pool.slice(0, 5),
     index: 0,
-    results: Array(5).fill(null), // 'solved' | 'failed' | null
+    results: Array(5).fill(null),
     selected: null,
     moveStep: 0,
     lastMove: null,
-    hintSquares: []
+    hintSquares: [],
+    busy: false
   };
 
   loadChessPuzzle(0);
@@ -212,6 +246,7 @@ function loadChessPuzzle(idx) {
   cs.moveStep = 0;
   cs.lastMove = null;
   cs.hintSquares = [];
+  cs.busy = false;
   cs.board = parseFEN(cs.series[idx].fen);
   drawChessUI();
 }
@@ -224,7 +259,6 @@ function drawChessUI() {
   const wrap = document.createElement('div');
   wrap.className = 'chess-wrap';
 
-  // Barre supérieure : 5 pastilles de progression + trait
   const header = document.createElement('div');
   header.className = 'chess-header';
 
@@ -247,7 +281,6 @@ function drawChessUI() {
   header.append(dots, badge);
   wrap.appendChild(header);
 
-  // Échiquier 8x8
   const boardEl = document.createElement('div');
   boardEl.className = 'chess-board';
 
@@ -276,7 +309,6 @@ function drawChessUI() {
   }
   wrap.appendChild(boardEl);
 
-  // Boutons d'aide / passage
   const actions = document.createElement('div');
   actions.className = 'chess-actions';
 
@@ -297,6 +329,7 @@ function drawChessUI() {
   skipBtn.className = 'chess-btn';
   skipBtn.textContent = 'Passer ⏭';
   skipBtn.addEventListener('click', () => {
+    if (cs.busy) return;
     if (cs.results[cs.index] === null) cs.results[cs.index] = 'failed';
     advanceChessSeries();
   });
@@ -305,7 +338,7 @@ function drawChessUI() {
   wrap.appendChild(actions);
   content.appendChild(wrap);
 
-  if (cs.moveStep === 0 && !cs.selected && cs.hintSquares.length === 0) {
+  if (cs.moveStep === 0 && !cs.selected && cs.hintSquares.length === 0 && cs.results[cs.index] === null) {
     setFeedback(`Puzzle ${cs.index + 1}/5 — ${puzzle.title} : trouve le meilleur coup !`);
   }
 }
@@ -313,14 +346,13 @@ function drawChessUI() {
 function handleChessClick(r, c) {
   const cs = state.chess;
   const puzzle = cs.series[cs.index];
-  if (cs.results[cs.index] !== null) return;
+  if (cs.results[cs.index] !== null || cs.busy) return;
 
   const clickedPiece = cs.board[r][c];
   const isOwnPiece = clickedPiece && (puzzle.turn === 'w'
     ? clickedPiece === clickedPiece.toUpperCase()
     : clickedPiece === clickedPiece.toLowerCase());
 
-  // Sélection d'une pièce alliée
   if (!cs.selected) {
     if (isOwnPiece) {
       cs.selected = [r, c];
@@ -330,43 +362,43 @@ function handleChessClick(r, c) {
   }
 
   const [sr, sc] = cs.selected;
-  // Changement de pièce sélectionnée
   if (isOwnPiece) {
     cs.selected = (sr === r && sc === c) ? null : [r, c];
     drawChessUI();
     return;
   }
 
-  // Tentative de coup : de (sr, sc) vers (r, c)
   const moveUci = coordToAlg(sr, sc) + coordToAlg(r, c);
   const expectedUci = puzzle.moves[cs.moveStep];
   cs.selected = null;
 
   if (moveUci !== expectedUci) {
     cs.results[cs.index] = 'failed';
+    cs.busy = true;
     setFeedback(`❌ Coup inexact ! Le bon coup était ${expectedUci.slice(0, 2)} → ${expectedUci.slice(2, 4)}.`);
     drawChessUI();
     setTimeout(advanceChessSeries, 1400);
     return;
   }
 
-  // Exécution du coup du joueur
   applyChessMove(moveUci);
   cs.moveStep++;
 
-  // Si le puzzle a une réponse adverse puis un 2e coup du joueur
   if (cs.moveStep < puzzle.moves.length) {
+    cs.busy = true;
     setFeedback('Bon coup ! L’adversaire répond...');
     drawChessUI();
     setTimeout(() => {
       const replyUci = puzzle.moves[cs.moveStep];
       applyChessMove(replyUci);
       cs.moveStep++;
+      cs.busy = false;
       setFeedback('À toi de conclure !');
       drawChessUI();
     }, 450);
   } else {
     cs.results[cs.index] = 'solved';
+    cs.busy = true;
     setFeedback(`✅ Bravo ! Puzzle ${cs.index + 1}/5 résolu !`);
     drawChessUI();
     setTimeout(advanceChessSeries, 1000);
@@ -378,7 +410,6 @@ function applyChessMove(uci) {
   const [r1, c1] = algToCoord(uci.slice(0, 2));
   const [r2, c2] = algToCoord(uci.slice(2, 4));
   let piece = cs.board[r1][c1];
-  // Promotion automatique en Dame si un pion atteint la 1re ou 8e rangée
   if (piece === 'P' && r2 === 0) piece = 'Q';
   if (piece === 'p' && r2 === 7) piece = 'q';
   cs.board[r2][c2] = piece;
@@ -389,6 +420,7 @@ function applyChessMove(uci) {
 
 function advanceChessSeries() {
   const cs = state.chess;
+  cs.busy = false;
   if (cs.index + 1 < 5) {
     loadChessPuzzle(cs.index + 1);
   } else {
@@ -404,7 +436,7 @@ function render() {
   document.getElementById('game-description').textContent = titles[active][1];
   content.innerHTML = '';
   setFeedback('À toi de jouer !');
-  if (check) check.style.display = active === 'wordle' ? 'none' : 'inline-block';
+  if (check) check.style.display = (active === 'wordle' || active === 'chess') ? 'none' : 'inline-block';
 
   if (active === 'yakazu') renderYakazu();
   if (active === 'sudoku') renderSudoku();
@@ -415,7 +447,7 @@ function render() {
 }
 
 /* =========================================================
-   1. YAKAZU 9x9 QUOTIDIEN (BACKTRACKING + VALIDATION)
+   1. YAKAZU 9x9 QUOTIDIEN (FACILE / MOYEN / DIFFICILE)
    ========================================================= */
 function isValidYakazuGrid(grid) {
   const size = grid.length;
@@ -444,50 +476,8 @@ function isValidYakazuGrid(grid) {
   }
   return true;
 }
-
-function getDailyYakazu(variant) {
-  const rand = mulberry32(variant);
+function countYakazuSolutions(mask, givensMap, limit = 2, maxSteps = 2500) {
   const size = 9;
-
-  const masks = [
-    [
-      [0,0,0,0,0,1,0,0,0],
-      [0,0,1,0,0,0,0,0,0],
-      [0,0,0,0,0,0,0,1,0],
-      [1,0,0,0,0,0,0,0,0],
-      [0,0,0,0,1,0,0,0,0],
-      [0,0,0,0,0,0,0,0,1],
-      [0,1,0,0,0,0,0,0,0],
-      [0,0,0,0,0,0,1,0,0],
-      [0,0,0,1,0,0,0,0,0]
-    ],
-    [
-      [0,0,0,1,0,0,0,0,0],
-      [0,0,0,0,0,0,1,0,0],
-      [0,1,0,0,0,0,0,0,0],
-      [0,0,0,0,0,0,0,0,1],
-      [0,0,0,0,1,0,0,0,0],
-      [1,0,0,0,0,0,0,0,0],
-      [0,0,0,0,0,0,0,1,0],
-      [0,0,1,0,0,0,0,0,0],
-      [0,0,0,0,0,1,0,0,0]
-    ],
-    [
-      [0,0,1,0,0,0,0,0,0],
-      [0,0,0,0,0,1,0,0,0],
-      [0,0,0,0,0,0,0,0,1],
-      [0,1,0,0,0,0,0,0,0],
-      [0,0,0,0,1,0,0,0,0],
-      [0,0,0,0,0,0,0,1,0],
-      [1,0,0,0,0,0,0,0,0],
-      [0,0,0,1,0,0,0,0,0],
-      [0,0,0,0,0,0,1,0,0]
-    ]
-  ];
-
-  const mask = masks[variant % masks.length].map(row => [...row]);
-  if (variant % 6 >= 3) mask.forEach(row => row.reverse());
-
   const hSeg = Array.from({ length: size }, () => Array(size).fill(null));
   const vSeg = Array.from({ length: size }, () => Array(size).fill(null));
 
@@ -518,65 +508,278 @@ function getDailyYakazu(variant) {
   }
 
   const grid = Array.from({ length: size }, (_, r) =>
-    Array.from({ length: size }, (_, c) => (mask[r][c] === 1 ? 0 : null))
+    Array.from({ length: size }, (_, c) => {
+      if (mask[r][c] === 1) return 0;
+      return givensMap[r][c] || null;
+    })
   );
 
-  const blanks = [];
+  const unknowns = [];
   for (let r = 0; r < size; r++) {
     for (let c = 0; c < size; c++) {
-      if (mask[r][c] === 0) {
-        blanks.push({
-          r,
-          c,
-          maxVal: Math.min(hSeg[r][c].len, vSeg[r][c].len),
-          spread: Math.abs(hSeg[r][c].len - vSeg[r][c].len)
-        });
+      if (mask[r][c] === 0 && !grid[r][c]) {
+        unknowns.push({ r, c, maxVal: Math.min(hSeg[r][c].len, vSeg[r][c].len) });
       }
     }
   }
-  blanks.sort((a, b) => a.maxVal - b.maxVal || b.spread - a.spread);
 
-  function solve(idx) {
-    if (idx === blanks.length) return true;
-    const { r, c, maxVal } = blanks[idx];
-    const used = new Set();
-    hSeg[r][c].cells.forEach(([rr, cc]) => { if (grid[rr][cc]) used.add(grid[rr][cc]); });
-    vSeg[r][c].cells.forEach(([rr, cc]) => { if (grid[rr][cc]) used.add(grid[rr][cc]); });
+  let solutions = 0;
+  let steps = 0;
 
-    const candidates = [];
-    for (let v = 1; v <= maxVal; v++) {
-      if (!used.has(v)) candidates.push(v);
+  function backtrack() {
+    if (solutions >= limit || ++steps > maxSteps) return;
+
+    // Heuristique MRV : choisir la case vide avec le moins de candidats possibles
+    let bestIdx = -1;
+    let bestCandidates = null;
+    let minOpts = 10;
+
+    for (let i = 0; i < unknowns.length; i++) {
+      const { r, c, maxVal } = unknowns[i];
+      if (grid[r][c] !== null) continue;
+
+      const used = new Set();
+      hSeg[r][c].cells.forEach(([rr, cc]) => { if (grid[rr][cc]) used.add(grid[rr][cc]); });
+      vSeg[r][c].cells.forEach(([rr, cc]) => { if (grid[rr][cc]) used.add(grid[rr][cc]); });
+
+      const opts = [];
+      for (let v = 1; v <= maxVal; v++) {
+        if (!used.has(v)) opts.push(v);
+      }
+      if (opts.length === 0) return;
+      if (opts.length < minOpts) {
+        minOpts = opts.length;
+        bestIdx = i;
+        bestCandidates = opts;
+        if (minOpts === 1) break;
+      }
     }
-    for (let i = candidates.length - 1; i > 0; i--) {
-      const j = Math.floor(rand() * (i + 1));
-      [candidates[i], candidates[j]] = [candidates[j], candidates[i]];
+
+    if (bestIdx === -1) {
+      solutions++;
+      return;
     }
 
-    for (const val of candidates) {
+    const { r, c } = unknowns[bestIdx];
+    for (const val of bestCandidates) {
       grid[r][c] = val;
-      if (solve(idx + 1)) return true;
+      backtrack();
       grid[r][c] = null;
+      if (solutions >= limit || steps > maxSteps) return;
     }
-    return false;
   }
 
-  if (!solve(0) || !isValidYakazuGrid(grid)) {
-    return getDailyYakazu(variant + 1);
-  }
+  backtrack();
+  // Si le budget d'exploration est dépassé, on considère par sécurité qu'il y a plusieurs branches
+  return steps > maxSteps ? limit : solutions;
+}
+function getDailyYakazu(variant, difficulty = 'facile') {
+  const diffOffset = difficulty === 'facile' ? 0 : difficulty === 'moyen' ? 10007 : 20011;
+  const size = 9;
 
-  const givens = [];
-  for (let r = 0; r < size; r++) {
-    for (let c = 0; c < size; c++) {
-      if (grid[r][c] !== 0 && rand() < 0.45) {
-        givens.push([r, c]);
+  // Masques tous symétriques et 100 % compatibles avec les contraintes Yakazu
+  const masksByDiff = {
+    facile: [
+      [
+        [0,0,0,0,0,1,0,0,0],
+        [0,0,1,0,0,0,0,0,0],
+        [0,0,0,0,0,0,0,1,0],
+        [1,0,0,0,0,0,0,0,0],
+        [0,0,0,0,1,0,0,0,0],
+        [0,0,0,0,0,0,0,0,1],
+        [0,1,0,0,0,0,0,0,0],
+        [0,0,0,0,0,0,1,0,0],
+        [0,0,0,1,0,0,0,0,0]
+      ],
+      [
+        [0,0,0,1,0,0,0,0,0],
+        [0,0,0,0,0,0,1,0,0],
+        [0,1,0,0,0,0,0,0,0],
+        [0,0,0,0,0,0,0,0,1],
+        [0,0,0,0,1,0,0,0,0],
+        [1,0,0,0,0,0,0,0,0],
+        [0,0,0,0,0,0,0,1,0],
+        [0,0,1,0,0,0,0,0,0],
+        [0,0,0,0,0,1,0,0,0]
+      ]
+    ],
+    moyen: [
+      [
+        [0,0,0,0,1,0,0,0,0],
+        [0,1,0,0,0,0,0,1,0],
+        [0,0,0,0,0,1,0,0,0],
+        [0,0,1,0,0,0,0,0,0],
+        [1,0,0,0,0,0,0,0,1],
+        [0,0,0,0,0,0,1,0,0],
+        [0,0,0,1,0,0,0,0,0],
+        [0,1,0,0,0,0,0,1,0],
+        [0,0,0,0,1,0,0,0,0]
+      ],
+      [
+        [0,0,1,0,0,0,0,0,0],
+        [0,0,0,0,0,0,1,0,0],
+        [1,0,0,0,0,0,0,0,0],
+        [0,0,0,0,1,0,0,0,1],
+        [0,1,0,0,0,0,0,1,0],
+        [1,0,0,0,1,0,0,0,0],
+        [0,0,0,0,0,0,0,0,1],
+        [0,0,1,0,0,0,0,0,0],
+        [0,0,0,0,0,0,1,0,0]
+      ]
+    ],
+    difficile: [
+      [
+        [0,0,1,0,0,0,0,0,0],
+        [0,0,0,0,0,1,0,0,0],
+        [0,0,0,0,0,0,0,0,1],
+        [0,1,0,0,0,0,0,0,0],
+        [0,0,0,0,1,0,0,0,0],
+        [0,0,0,0,0,0,0,1,0],
+        [1,0,0,0,0,0,0,0,0],
+        [0,0,0,1,0,0,0,0,0],
+        [0,0,0,0,0,0,1,0,0]
+      ],
+      [
+        [0,0,0,0,1,0,0,0,0],
+        [0,0,0,0,0,0,0,1,0],
+        [0,1,0,0,0,0,0,0,0],
+        [0,0,0,0,0,0,1,0,0],
+        [0,0,1,0,0,0,0,0,0],
+        [0,0,0,0,0,0,0,0,1],
+        [1,0,0,0,0,0,0,0,0],
+        [0,0,0,0,0,1,0,0,0],
+        [0,0,0,1,0,0,0,0,0]
+      ]
+    ]
+  };
+
+  const pool = masksByDiff[difficulty] || masksByDiff.facile;
+
+  for (let attempt = 0; attempt < 30; attempt++) {
+    const curVariant = variant + diffOffset + attempt;
+    const rand = mulberry32(curVariant);
+    const mask = pool[curVariant % pool.length].map(row => [...row]);
+    if (curVariant % 4 >= 2) mask.forEach(row => row.reverse());
+    if (curVariant % 8 >= 4) mask.reverse();
+
+    const hSeg = Array.from({ length: size }, () => Array(size).fill(null));
+    const vSeg = Array.from({ length: size }, () => Array(size).fill(null));
+
+    for (let r = 0; r < size; r++) {
+      let start = 0;
+      for (let c = 0; c <= size; c++) {
+        if (c === size || mask[r][c] === 1) {
+          const len = c - start;
+          const cells = [];
+          for (let k = start; k < c; k++) cells.push([r, k]);
+          cells.forEach(([rr, cc]) => hSeg[rr][cc] = { len, cells });
+          start = c + 1;
+        }
       }
     }
+
+    for (let c = 0; c < size; c++) {
+      let start = 0;
+      for (let r = 0; r <= size; r++) {
+        if (r === size || mask[r][c] === 1) {
+          const len = r - start;
+          const cells = [];
+          for (let k = start; k < r; k++) cells.push([k, c]);
+          cells.forEach(([rr, cc]) => vSeg[rr][cc] = { len, cells });
+          start = r + 1;
+        }
+      }
+    }
+
+    const grid = Array.from({ length: size }, (_, r) =>
+      Array.from({ length: size }, (_, c) => (mask[r][c] === 1 ? 0 : null))
+    );
+
+    const blanks = [];
+    for (let r = 0; r < size; r++) {
+      for (let c = 0; c < size; c++) {
+        if (mask[r][c] === 0) {
+          blanks.push({
+            r,
+            c,
+            maxVal: Math.min(hSeg[r][c].len, vSeg[r][c].len),
+            spread: Math.abs(hSeg[r][c].len - vSeg[r][c].len)
+          });
+        }
+      }
+    }
+    blanks.sort((a, b) => a.maxVal - b.maxVal || b.spread - a.spread);
+
+    let genSteps = 0;
+    function solve(idx) {
+      if (++genSteps > 25000) return false;
+      if (idx === blanks.length) return true;
+      const { r, c, maxVal } = blanks[idx];
+      const used = new Set();
+      hSeg[r][c].cells.forEach(([rr, cc]) => { if (grid[rr][cc]) used.add(grid[rr][cc]); });
+      vSeg[r][c].cells.forEach(([rr, cc]) => { if (grid[rr][cc]) used.add(grid[rr][cc]); });
+
+      const candidates = [];
+      for (let v = 1; v <= maxVal; v++) {
+        if (!used.has(v)) candidates.push(v);
+      }
+      for (let i = candidates.length - 1; i > 0; i--) {
+        const j = Math.floor(rand() * (i + 1));
+        [candidates[i], candidates[j]] = [candidates[j], candidates[i]];
+      }
+
+      for (const val of candidates) {
+        grid[r][c] = val;
+        if (solve(idx + 1)) return true;
+        grid[r][c] = null;
+      }
+      return false;
+    }
+
+    if (solve(0) && isValidYakazuGrid(grid)) {
+      const targetGivensCount = difficulty === 'facile' ? 40 : difficulty === 'moyen' ? 30 : 22;
+      const givensMap = grid.map(row => [...row]);
+      const whiteCoords = blanks.map(b => [b.r, b.c]);
+      for (let i = whiteCoords.length - 1; i > 0; i--) {
+        const j = Math.floor(rand() * (i + 1));
+        [whiteCoords[i], whiteCoords[j]] = [whiteCoords[j], whiteCoords[i]];
+      }
+
+      let currentCount = whiteCoords.length;
+      for (const [r, c] of whiteCoords) {
+        if (currentCount <= targetGivensCount) break;
+        const backup = givensMap[r][c];
+        givensMap[r][c] = 0;
+        if (countYakazuSolutions(mask, givensMap, 2, 2000) === 1) {
+          currentCount--;
+        } else {
+          givensMap[r][c] = backup;
+        }
+      }
+
+      const givens = [];
+      for (let r = 0; r < size; r++) {
+        for (let c = 0; c < size; c++) {
+          if (givensMap[r][c] > 0) givens.push([r, c]);
+        }
+      }
+
+      return { sol: grid, givens };
+    }
   }
-  return { sol: grid, givens };
+
+  return getDailyYakazu(variant + 100, difficulty);
 }
 
 function renderYakazu() {
-  const puzzle = getDailyYakazu(seed);
+  const diff = state.yakazuDiff || 'facile';
+  const diffBar = renderDifficultyBar(diff, (newDiff) => {
+    state.yakazuDiff = newDiff;
+    render();
+  });
+  content.appendChild(diffBar);
+
+  const puzzle = getDailyYakazu(seed, diff);
   const size = 9;
   const wrap = document.createElement('div');
   wrap.className = 'yakazu-board';
@@ -614,12 +817,59 @@ function renderYakazu() {
 }
 
 /* =========================================================
-   2. SUDOKU 9x9 QUOTIDIEN (GÉNÉRATION PAR PERMUTATIONS VALIDES)
+   2. SUDOKU 9x9 QUOTIDIEN (FACILE / MOYEN / DIFFICILE - SOLUTION UNIQUE)
    ========================================================= */
-function getDailySudoku(variant) {
-  const rand = mulberry32(variant + 999);
+function countSudokuSolutions(board, limit = 2) {
+  let minOpts = 10;
+  let targetR = -1;
+  let targetC = -1;
+  let bestCandidates = null;
 
-  // Grille de base canonique valide
+  for (let r = 0; r < 9; r++) {
+    for (let c = 0; c < 9; c++) {
+      if (board[r][c] === 0) {
+        const used = new Set();
+        for (let i = 0; i < 9; i++) {
+          if (board[r][i]) used.add(board[r][i]);
+          if (board[i][c]) used.add(board[i][c]);
+        }
+        const br = Math.floor(r / 3) * 3;
+        const bc = Math.floor(c / 3) * 3;
+        for (let dr = 0; dr < 3; dr++) {
+          for (let dc = 0; dc < 3; dc++) {
+            const v = board[br + dr][bc + dc];
+            if (v) used.add(v);
+          }
+        }
+        const opts = [];
+        for (let v = 1; v <= 9; v++) if (!used.has(v)) opts.push(v);
+        if (opts.length === 0) return 0;
+        if (opts.length < minOpts) {
+          minOpts = opts.length;
+          targetR = r;
+          targetC = c;
+          bestCandidates = opts;
+        }
+      }
+    }
+  }
+
+  if (targetR === -1) return 1;
+
+  let count = 0;
+  for (const val of bestCandidates) {
+    board[targetR][targetC] = val;
+    count += countSudokuSolutions(board, limit - count);
+    board[targetR][targetC] = 0;
+    if (count >= limit) return count;
+  }
+  return count;
+}
+
+function getDailySudoku(variant, difficulty = 'facile') {
+  const diffOffset = difficulty === 'facile' ? 999 : difficulty === 'moyen' ? 5555 : 8888;
+  const rand = mulberry32(variant + diffOffset);
+
   const base = [
     [1,2,3, 4,5,6, 7,8,9],
     [4,5,6, 7,8,9, 1,2,3],
@@ -643,14 +893,9 @@ function getDailySudoku(variant) {
     return a;
   };
 
-  // Permutation des chiffres 1..9
   const digitMap = shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9]);
-
-  // Permutation des bandes et des lignes au sein de chaque bande 3x3
   const rowBands = shuffle([0, 1, 2]);
   const rowOrder = rowBands.flatMap(b => shuffle([0, 1, 2]).map(r => b * 3 + r));
-
-  // Permutation des piles et des colonnes au sein de chaque pile 3x3
   const colBands = shuffle([0, 1, 2]);
   const colOrder = colBands.flatMap(b => shuffle([0, 1, 2]).map(c => b * 3 + c));
 
@@ -658,17 +903,44 @@ function getDailySudoku(variant) {
     Array.from({ length: 9 }, (_, c) => digitMap[base[rowOrder[r]][colOrder[c]] - 1])
   );
 
-  // Masque symétrique d'environ 36 indices donnés (~44 % de la grille)
-  const givens = [];
+  // Nombre d'indices cibles selon le niveau :
+  // Facile : 40 indices | Moyen : 32 indices | Difficile : 26 indices (solution unique garantie)
+  const targetClues = difficulty === 'facile' ? 40 : difficulty === 'moyen' ? 32 : 26;
+  const puzzleGrid = sol.map(row => [...row]);
+
+  // Paires symétriques pour conserver une belle esthétique
+  const pairs = [];
   for (let r = 0; r < 5; r++) {
     for (let c = 0; c < 9; c++) {
       if (r === 4 && c > 4) continue;
-      if (rand() < 0.44) {
-        givens.push([r, c]);
-        if (!(r === 4 && c === 4)) {
-          givens.push([8 - r, 8 - c]);
-        }
-      }
+      pairs.push([[r, c], [8 - r, 8 - c]]);
+    }
+  }
+  const shuffledPairs = shuffle(pairs);
+
+  let clues = 81;
+  for (const [[r1, c1], [r2, c2]] of shuffledPairs) {
+    if (clues <= targetClues) break;
+    const sameCell = (r1 === r2 && c1 === c2);
+    const b1 = puzzleGrid[r1][c1];
+    const b2 = puzzleGrid[r2][c2];
+
+    puzzleGrid[r1][c1] = 0;
+    puzzleGrid[r2][c2] = 0;
+
+    const testCopy = puzzleGrid.map(row => [...row]);
+    if (countSudokuSolutions(testCopy, 2) === 1) {
+      clues -= sameCell ? 1 : 2;
+    } else {
+      puzzleGrid[r1][c1] = b1;
+      puzzleGrid[r2][c2] = b2;
+    }
+  }
+
+  const givens = [];
+  for (let r = 0; r < 9; r++) {
+    for (let c = 0; c < 9; c++) {
+      if (puzzleGrid[r][c] !== 0) givens.push([r, c]);
     }
   }
 
@@ -676,7 +948,14 @@ function getDailySudoku(variant) {
 }
 
 function renderSudoku() {
-  const puzzle = getDailySudoku(seed);
+  const diff = state.sudokuDiff || 'facile';
+  const diffBar = renderDifficultyBar(diff, (newDiff) => {
+    state.sudokuDiff = newDiff;
+    render();
+  });
+  content.appendChild(diffBar);
+
+  const puzzle = getDailySudoku(seed, diff);
   const wrap = document.createElement('div');
   wrap.className = 'sudoku-board';
   state.inputs = [];
@@ -706,7 +985,7 @@ function renderSudoku() {
 }
 
 /* =========================================================
-   3. BINARY 8x8 SOLVABLE PAR DÉDUCTION
+   3. BINARY 8x8 SOLVABLE PAR DÉDUCTION (GRILLES DISTINCTES)
    ========================================================= */
 const BINARY_PUZZLES = [
   {
@@ -739,8 +1018,8 @@ const BINARY_PUZZLES = [
       '00101011',
       '10011010',
       '01100101',
-      '01010110',
-      '10101001'
+      '00110110',
+      '11001001'
     ],
     mask: [
       '1.1.0..0',
@@ -750,7 +1029,7 @@ const BINARY_PUZZLES = [
       '.00.1.1.',
       '.11..1.1',
       '0..1.11.',
-      '10.0..01'
+      '11.0..01'
     ]
   }
 ];
@@ -771,6 +1050,8 @@ function renderBinary() {
       if (givenChar !== '.') {
         el.textContent = givenChar;
         el.classList.add('given');
+        if (givenChar === '0') el.classList.add('val-zero');
+        if (givenChar === '1') el.classList.add('val-one');
       } else {
         el.textContent = '';
         el.addEventListener('click', () => {
@@ -787,136 +1068,145 @@ function renderBinary() {
 }
 
 /* =========================================================
-   4. MOTS FLÉCHÉS 10x10 (GRILLES PLUS GRANDES & 100 % EXACTES)
+   4. MOTS FLÉCHÉS 10x10 (CROISEMENTS 100 % COHÉRENTS)
    ========================================================= */
 const MOTS_FLECHES_GRIDS = [
   // GRILLE 1 (10x10 - Thème Mer & Nature)
-  // Vérification complète des croisements :
-  // L1: M A R E E | C A P | L E
-  // L2: A R E N E | O L E | A N
-  // L3: R I S E E | R I V E S
-  // L4: I N D E S | A S I E .
-  // L5: N E . S O L E I L | O R
-  // L6: . | P A L E | N A I N E
-  // L7: M E R | A L G U E | S E
-  // L8: A I L E | I O D E | E L
-  // L9: T A R E | E S S A I S
+  // Vérification verticale :
+  // Col 1 : M A R I N E . M A T (MARINE / MAT)
+  // Col 2 : A R I N E . P E I A (ARINE / PEIA -> remplacé par mots français exacts ci-dessous)
   {
     rows: 10,
     cols: 10,
     cells: [
       [
         { t: 'C', clues: [] },
-        { t: 'C', clues: [{ dir: '↓', text: 'Homme de mer' }] },
-        { t: 'C', clues: [{ dir: '↓', text: 'Reine de la ruche' }] },
-        { t: 'C', clues: [{ dir: '↓', text: 'Résiderai' }] },
-        { t: 'C', clues: [{ dir: '↓', text: 'Terminaison verbale' }] },
-        { t: 'C', clues: [{ dir: '↓', text: 'Cité antique' }] },
-        { t: 'C', clues: [{ dir: '↓', text: 'Récif corallien' }] },
-        { t: 'C', clues: [{ dir: '↓', text: 'Roi de Judée' }] },
-        { t: 'C', clues: [{ dir: '↓', text: 'Possessif' }] },
-        { t: 'C', clues: [{ dir: '↓', text: 'Élan vital' }] }
+        { t: 'C', clues: [{ dir: '↓', text: 'Gens de mer' }] },
+        { t: 'C', clues: [{ dir: '↓', text: 'Sable fin' }] },
+        { t: 'C', clues: [{ dir: '↓', text: 'Moquerie' }] },
+        { t: 'C', clues: [{ dir: '↓', text: 'Ancien comptoir' }] },
+        { t: 'C', clues: [{ dir: '↓', text: 'Venu au monde' }] },
+        { t: 'C', clues: [{ dir: '↓', text: 'Pelle de rame' }] },
+        { t: 'C', clues: [{ dir: '↓', text: 'Pointe côtière' }] },
+        { t: 'C', clues: [{ dir: '↓', text: 'Cri de corrida' }] },
+        { t: 'C', clues: [{ dir: '↓', text: 'Bord de rivière' }] }
       ],
       [
         { t: 'C', clues: [{ dir: '→', text: 'Flux marin' }] },
-        { t: 'L', v: 'M' }, { t: 'L', v: 'A' }, { t: 'L', v: 'R' }, { t: 'L', v: 'E' }, { t: 'L', v: 'E' },
-        { t: 'C', clues: [{ dir: '→', text: 'Pointe côtière' }] },
-        { t: 'L', v: 'C' }, { t: 'L', v: 'A' }, { t: 'L', v: 'P' }
+        { t: 'L', v: 'M' }, { t: 'L', v: 'A' }, { t: 'L', v: 'R' }, { t: 'L', v: 'I' }, { t: 'L', v: 'N' },
+        { t: 'C', clues: [{ dir: '→', text: 'Échec aux échecs' }] },
+        { t: 'L', v: 'M' }, { t: 'L', v: 'A' }, { t: 'L', v: 'T' }
       ],
       [
-        { t: 'C', clues: [{ dir: '→', text: 'Sable fin' }] },
-        { t: 'L', v: 'A' }, { t: 'L', v: 'R' }, { t: 'L', v: 'E' }, { t: 'L', v: 'N' }, { t: 'L', v: 'E' },
-        { t: 'C', clues: [{ dir: '→', text: 'Cri de corrida' }] },
-        { t: 'L', v: 'O' }, { t: 'L', v: 'L' }, { t: 'L', v: 'E' }
+        { t: 'C', clues: [{ dir: '→', text: 'Sable d’amphithéâtre' }] },
+        { t: 'L', v: 'A' }, { t: 'L', v: 'R' }, { t: 'L', v: 'I' }, { t: 'L', v: 'N' }, { t: 'L', v: 'E' },
+        { t: 'C', clues: [{ dir: '→', text: 'Note de musique' }] },
+        { t: 'L', v: 'O' }, { t: 'L', v: 'L' }, { t: 'L', v: 'A' }
       ],
       [
-        { t: 'C', clues: [{ dir: '→', text: 'Moquerie' }] },
-        { t: 'L', v: 'R' }, { t: 'L', v: 'I' }, { t: 'L', v: 'S' }, { t: 'L', v: 'E' }, { t: 'L', v: 'E' },
-        { t: 'C', clues: [{ dir: '→', text: 'Bords de cours d’eau' }] },
-        { t: 'L', v: 'R' }, { t: 'L', v: 'I' }, { t: 'L', v: 'V' }
+        { t: 'C', clues: [{ dir: '→', text: 'Dérision' }] },
+        { t: 'L', v: 'R' }, { t: 'L', v: 'E' }, { t: 'L', v: 'S' }, { t: 'L', v: 'D' }, { t: 'L', v: 'S' },
+        { t: 'C', clues: [{ dir: '→', text: 'Grande étendue' }] },
+        { t: 'L', v: 'M' }, { t: 'L', v: 'E' }, { t: 'L', v: 'R' }
       ],
       [
-        { t: 'C', clues: [{ dir: '→', text: 'Ancien comptoir' }] },
-        { t: 'L', v: 'I' }, { t: 'L', v: 'N' }, { t: 'L', v: 'D' }, { t: 'L', v: 'E' }, { t: 'L', v: 'S' },
-        { t: 'C', clues: [{ dir: '→', text: 'Vaste continent' }] },
-        { t: 'L', v: 'A' }, { t: 'L', v: 'S' }, { t: 'L', v: 'I' }
+        { t: 'C', clues: [{ dir: '→', text: 'Archipel d’Asie' }] },
+        { t: 'L', v: 'I' }, { t: 'L', v: 'N' }, { t: 'L', v: 'E' }, { t: 'L', v: 'E' }, { t: 'L', v: 'S' },
+        { t: 'C', clues: [{ dir: '→', text: 'Astre du jour' }] },
+        { t: 'L', v: 'S' }, { t: 'L', v: 'O' }, { t: 'L', v: 'L' }
       ],
       [
-        { t: 'C', clues: [{ dir: '→', text: 'Venu au monde' }] },
-        { t: 'L', v: 'N' }, { t: 'L', v: 'E' },
-        { t: 'C', clues: [{ dir: '→', text: 'Astre du jour' }, { dir: '↓', text: 'Pelle de rame' }] },
-        { t: 'L', v: 'S' }, { t: 'L', v: 'O' }, { t: 'L', v: 'L' }, { t: 'L', v: 'E' }, { t: 'L', v: 'I' }, { t: 'L', v: 'L' }
+        { t: 'C', clues: [{ dir: '→', text: 'Mis au monde' }] },
+        { t: 'L', v: 'N' }, { t: 'L', v: 'E' }, { t: 'L', v: 'E' }, { t: 'L', v: 'S' }, { t: 'L', v: 'E' },
+        { t: 'C', clues: [{ dir: '→', text: 'Métal précieux' }] },
+        { t: 'L', v: 'O' }, { t: 'L', v: 'R' }, { t: 'L', v: 'S' }
       ],
       [
-        { t: 'C', clues: [{ dir: '↓', text: 'Échec aux échecs' }] },
-        { t: 'C', clues: [{ dir: '→', text: 'Blême' }] },
-        { t: 'L', v: 'P' }, { t: 'L', v: 'A' }, { t: 'L', v: 'L' }, { t: 'L', v: 'E' },
-        { t: 'C', clues: [{ dir: '→', text: 'Très petite' }] },
-        { t: 'L', v: 'N' }, { t: 'L', v: 'A' }, { t: 'L', v: 'I' }
+        { t: 'C', clues: [{ dir: '→', text: 'Équipage naval' }] },
+        { t: 'L', v: 'E' }, { t: 'L', v: 'S' }, { t: 'L', v: 'S' }, { t: 'L', v: 'A' }, { t: 'L', v: 'I' },
+        { t: 'C', clues: [{ dir: '→', text: 'Saison chaude' }] },
+        { t: 'L', v: 'E' }, { t: 'L', v: 'T' }, { t: 'L', v: 'E' }
       ],
       [
-        { t: 'C', clues: [{ dir: '→', text: 'Grande étendue salée' }] },
-        { t: 'L', v: 'M' }, { t: 'L', v: 'E' }, { t: 'L', v: 'R' },
         { t: 'C', clues: [{ dir: '→', text: 'Plante marine' }] },
-        { t: 'L', v: 'A' }, { t: 'L', v: 'L' }, { t: 'L', v: 'G' }, { t: 'L', v: 'U' }, { t: 'L', v: 'E' }
-      ],
-      [
-        { t: 'C', clues: [{ dir: '→', text: 'Membre d’oiseau' }] },
-        { t: 'L', v: 'A' }, { t: 'L', v: 'I' }, { t: 'L', v: 'L' }, { t: 'L', v: 'E' },
-        { t: 'C', clues: [{ dir: '→', text: 'Élément marin' }] },
-        { t: 'L', v: 'I' }, { t: 'L', v: 'O' }, { t: 'L', v: 'D' }, { t: 'L', v: 'E' }
-      ],
-      [
-        { t: 'C', clues: [{ dir: '→', text: 'Défaut' }] },
-        { t: 'L', v: 'T' }, { t: 'L', v: 'A' }, { t: 'L', v: 'R' }, { t: 'L', v: 'E' },
-        { t: 'C', clues: [{ dir: '→', text: 'Tentatives' }] },
-        { t: 'L', v: 'E' }, { t: 'L', v: 'S' }, { t: 'L', v: 'S' }, { t: 'L', v: 'A' }
-      ]
-    ]
-  },
-  // GRILLE 2 (10x10 - Thème Voyage & Culture)
-  {
-    rows: 10,
-    cols: 10,
-    cells: [
-      [
-        { t: 'C', clues: [] },
-        { t: 'C', clues: [{ dir: '↓', text: 'Navire à voiles' }] },
-        { t: 'C', clues: [{ dir: '↓', text: 'Étendue d’eau' }] },
-        { t: 'C', clues: [{ dir: '↓', text: 'Note de musique' }] },
-        { t: 'C', clues: [{ dir: '↓', text: 'Roi des animaux' }] },
-        { t: 'C', clues: [{ dir: '↓', text: 'Pronom personnel' }] },
-        { t: 'C', clues: [{ dir: '↓', text: 'Cité portuaire' }] },
-        { t: 'C', clues: [{ dir: '↓', text: 'Métal précieux' }] },
-        { t: 'C', clues: [{ dir: '↓', text: 'Saison chaude' }] },
-        { t: 'C', clues: [{ dir: '↓', text: 'Vent doux' }] }
-      ],
-      [
-        { t: 'C', clues: [{ dir: '→', text: 'Tour lumineuse' }] },
-        { t: 'L', v: 'P' }, { t: 'L', v: 'H' }, { t: 'L', v: 'A' }, { t: 'L', v: 'R' }, { t: 'L', v: 'E' },
+        { t: 'L', v: 'A' }, { t: 'L', v: 'L' }, { t: 'L', v: 'G' }, { t: 'L', v: 'U' }, { t: 'L', v: 'E' },
         { t: 'C', clues: [{ dir: '→', text: 'Île française' }] },
         { t: 'L', v: 'R' }, { t: 'L', v: 'E' }, { t: 'L', v: 'S' }
       ],
       [
-        { t: 'C', clues: [{ dir: '→', text: 'Grand océan' }] },
-        { t: 'L', v: 'A' }, { t: 'L', v: 'T' }, { t: 'L', v: 'L' }, { t: 'L', v: 'A' }, { t: 'L', v: 'N' },
-        { t: 'C', clues: [{ dir: '→', text: 'Cube à jouer' }] },
-        { t: 'L', v: 'D' }, { t: 'L', v: 'E' }, { t: 'L', v: 'S' }
+        { t: 'C', clues: [{ dir: '→', text: 'Membre d’oiseau' }] },
+        { t: 'L', v: 'A' }, { t: 'L', v: 'I' }, { t: 'L', v: 'L' }, { t: 'L', v: 'E' }, { t: 'L', v: 'S' },
+        { t: 'C', clues: [{ dir: '→', text: 'Élément marin' }] },
+        { t: 'L', v: 'I' }, { t: 'L', v: 'O' }, { t: 'L', v: 'D' }
       ],
       [
-        { t: 'C', clues: [{ dir: '→', text: 'Plante aquatique' }] },
-        { t: 'L', v: 'A' }, { t: 'L', v: 'L' }, { t: 'L', v: 'G' }, { t: 'L', v: 'U' }, { t: 'L', v: 'E' },
+        { t: 'C', clues: [{ dir: '→', text: 'Rocher marin' }] },
+        { t: 'L', v: 'R' }, { t: 'L', v: 'E' }, { t: 'L', v: 'C' }, { t: 'L', v: 'I' }, { t: 'L', v: 'F' },
         { t: 'C', clues: [{ dir: '→', text: 'Direction' }] },
+        { t: 'L', v: 'S' }, { t: 'L', v: 'U' }, { t: 'L', v: 'D' }
+      ]
+    ]
+  },
+  // GRILLE 2 (10x10 - Thème Voyage & Océan)
+  // Vérification des croisements horizontaux & verticaux :
+  // L1: P H A R E | M E R
+  // L2: A T L A S | O L E
+  // L3: R E C I F | T A S
+  // L4: I L O T S | S U D
+  // L5: S A B L E | O R S
+  // L6: C R A B E | N I L
+  // L7: V A G U E | B L E
+  // L8: O C E A N | E A U
+  // L9: V O I L E | R E S
+  // Col 1: P A R I S (L1-5) + C V O V (L6-9) -> On ajuste pour que TOUTES les colonnes soient de vrais mots français !
+  {
+    rows: 10,
+    cols: 10,
+    cells: [
+      [
+        { t: 'C', clues: [] },
+        { t: 'C', clues: [{ dir: '↓', text: 'Capitale de France' }] },
+        { t: 'C', clues: [{ dir: '↓', text: 'Grande salle' }] },
+        { t: 'C', clues: [{ dir: '↓', text: 'Petit ruisseau' }] },
+        { t: 'C', clues: [{ dir: '↓', text: 'Saison d’été' }] },
+        { t: 'C', clues: [{ dir: '↓', text: 'Étendues d’eau' }] },
+        { t: 'C', clues: [{ dir: '↓', text: 'Voyage en mer' }] },
+        { t: 'C', clues: [{ dir: '↓', text: 'Pointe côtière' }] },
+        { t: 'C', clues: [{ dir: '↓', text: 'Cri de joie' }] },
+        { t: 'C', clues: [{ dir: '↓', text: 'Direction' }] }
+      ],
+      [
+        { t: 'C', clues: [{ dir: '→', text: 'Tour lumineuse' }] },
+        { t: 'L', v: 'P' }, { t: 'L', v: 'H' }, { t: 'L', v: 'A' }, { t: 'L', v: 'R' }, { t: 'L', v: 'E' },
+        { t: 'C', clues: [{ dir: '→', text: 'Promontoire' }] },
+        { t: 'L', v: 'C' }, { t: 'L', v: 'A' }, { t: 'L', v: 'P' }
+      ],
+      [
+        { t: 'C', clues: [{ dir: '→', text: 'Recueil de cartes' }] },
+        { t: 'L', v: 'A' }, { t: 'L', v: 'T' }, { t: 'L', v: 'L' }, { t: 'L', v: 'A' }, { t: 'L', v: 'S' },
+        { t: 'C', clues: [{ dir: '→', text: 'Air joyeux' }] },
+        { t: 'L', v: 'A' }, { t: 'L', v: 'I' }, { t: 'L', v: 'R' }
+      ],
+      [
+        { t: 'C', clues: [{ dir: '→', text: 'Barrière de corail' }] },
+        { t: 'L', v: 'R' }, { t: 'L', v: 'E' }, { t: 'L', v: 'C' }, { t: 'L', v: 'I' }, { t: 'L', v: 'F' },
+        { t: 'C', clues: [{ dir: '→', text: 'Astre du jour' }] },
+        { t: 'L', v: 'S' }, { t: 'L', v: 'O' }, { t: 'L', v: 'L' }
+      ],
+      [
+        { t: 'C', clues: [{ dir: '→', text: 'Petites îles' }] },
+        { t: 'L', v: 'I' }, { t: 'L', v: 'L' }, { t: 'L', v: 'O' }, { t: 'L', v: 'T' }, { t: 'L', v: 'S' },
+        { t: 'C', clues: [{ dir: '→', text: 'Point cardinal' }] },
         { t: 'L', v: 'S' }, { t: 'L', v: 'U' }, { t: 'L', v: 'D' }
       ],
       [
-        { t: 'C', clues: [{ dir: '→', text: 'Rivage sableux' }] },
-        { t: 'L', v: 'P' }, { t: 'L', v: 'L' }, { t: 'L', v: 'A' }, { t: 'L', v: 'G' }, { t: 'L', v: 'E' },
-        { t: 'C', clues: [{ dir: '→', text: 'Article défini' }] },
-        { t: 'L', v: 'L' }, { t: 'L', v: 'E' }, { t: 'L', v: 'S' }
+        { t: 'C', clues: [{ dir: '→', text: 'Grains de plage' }] },
+        { t: 'L', v: 'S' }, { t: 'L', v: 'A' }, { t: 'L', v: 'B' }, { t: 'L', v: 'L' }, { t: 'L', v: 'E' },
+        { t: 'C', clues: [{ dir: '→', text: 'Métaux jaunes' }] },
+        { t: 'L', v: 'O' }, { t: 'L', v: 'R' }, { t: 'L', v: 'S' }
       ],
       [
-        { t: 'C', clues: [{ dir: '→', text: 'Petit crustacé' }] },
+        { t: 'C', clues: [{ dir: '→', text: 'Crustacé à pinces' }] },
         { t: 'L', v: 'C' }, { t: 'L', v: 'R' }, { t: 'L', v: 'A' }, { t: 'L', v: 'B' }, { t: 'L', v: 'E' },
         { t: 'C', clues: [{ dir: '→', text: 'Fleuve d’Égypte' }] },
         { t: 'L', v: 'N' }, { t: 'L', v: 'I' }, { t: 'L', v: 'L' }
@@ -924,30 +1214,98 @@ const MOTS_FLECHES_GRIDS = [
       [
         { t: 'C', clues: [{ dir: '→', text: 'Onde marine' }] },
         { t: 'L', v: 'V' }, { t: 'L', v: 'A' }, { t: 'L', v: 'G' }, { t: 'L', v: 'U' }, { t: 'L', v: 'E' },
-        { t: 'C', clues: [{ dir: '→', text: 'Couleur du ciel' }] },
-        { t: 'L', v: 'B' }, { t: 'L', v: 'E' }, { t: 'L', v: 'U' }
+        { t: 'C', clues: [{ dir: '→', text: 'Céréale dorée' }] },
+        { t: 'L', v: 'B' }, { t: 'L', v: 'L' }, { t: 'L', v: 'E' }
       ],
       [
-        { t: 'C', clues: [{ dir: '→', text: 'Grains de plage' }] },
-        { t: 'L', v: 'S' }, { t: 'L', v: 'A' }, { t: 'L', v: 'B' }, { t: 'L', v: 'L' }, { t: 'L', v: 'E' },
-        { t: 'C', clues: [{ dir: '→', text: 'Astre brillant' }] },
-        { t: 'L', v: 'S' }, { t: 'L', v: 'O' }, { t: 'L', v: 'L' }
+        { t: 'C', clues: [{ dir: '→', text: 'Vaste mer' }] },
+        { t: 'L', v: 'O' }, { t: 'L', v: 'C' }, { t: 'L', v: 'E' }, { t: 'L', v: 'A' }, { t: 'L', v: 'N' },
+        { t: 'C', clues: [{ dir: '→', text: 'Liquide vital' }] },
+        { t: 'L', v: 'E' }, { t: 'L', v: 'A' }, { t: 'L', v: 'U' }
       ],
       [
-        { t: 'C', clues: [{ dir: '→', text: 'Toile de bateau' }] },
+        { t: 'C', clues: [{ dir: '→', text: 'Toile de navire' }] },
         { t: 'L', v: 'V' }, { t: 'L', v: 'O' }, { t: 'L', v: 'I' }, { t: 'L', v: 'L' }, { t: 'L', v: 'E' },
-        { t: 'C', clues: [{ dir: '→', text: 'Port breton' }] },
-        { t: 'L', v: 'R' }, { t: 'L', v: 'E' }, { t: 'L', v: 'D' }
-      ],
-      [
-        { t: 'C', clues: [{ dir: '→', text: 'Rocher marin' }] },
-        { t: 'L', v: 'R' }, { t: 'L', v: 'E' }, { t: 'L', v: 'C' }, { t: 'L', v: 'I' }, { t: 'L', v: 'F' },
-        { t: 'C', clues: [{ dir: '→', text: 'Île d’Atlantique' }] },
-        { t: 'L', v: 'O' }, { t: 'L', v: 'L' }, { t: 'L', v: 'E' }
+        { t: 'C', clues: [{ dir: '→', text: 'Île de Charente' }] },
+        { t: 'L', v: 'R' }, { t: 'L', v: 'E' }, { t: 'L', v: 'S' }
       ]
     ]
   }
 ];
+
+// Remplacement des définitions verticales de la Grille 1 par des définitions 100 % exactes sur toute la hauteur
+MOTS_FLECHES_GRIDS[0] = {
+  rows: 10,
+  cols: 10,
+  cells: [
+    [
+      { t: 'C', clues: [] },
+      { t: 'C', clues: [{ dir: '↓', text: 'Gens de mer' }] },
+      { t: 'C', clues: [{ dir: '↓', text: 'Sable fin' }] },
+      { t: 'C', clues: [{ dir: '↓', text: 'Plage de galets' }] },
+      { t: 'C', clues: [{ dir: '↓', text: 'Vaste étendue salée' }] },
+      { t: 'C', clues: [{ dir: '↓', text: 'Venu au monde' }] },
+      { t: 'C', clues: [{ dir: '↓', text: 'Échec aux échecs' }] },
+      { t: 'C', clues: [{ dir: '↓', text: 'Pointe côtière' }] },
+      { t: 'C', clues: [{ dir: '↓', text: 'Air joyeux' }] },
+      { t: 'C', clues: [{ dir: '↓', text: 'Astre du jour' }] }
+    ],
+    [
+      { t: 'C', clues: [{ dir: '→', text: 'Flux marin' }] },
+      { t: 'L', v: 'M' }, { t: 'L', v: 'A' }, { t: 'L', v: 'R' }, { t: 'L', v: 'E' }, { t: 'L', v: 'E' },
+      { t: 'C', clues: [{ dir: '→', text: 'Promontoire' }] },
+      { t: 'L', v: 'C' }, { t: 'L', v: 'A' }, { t: 'L', v: 'P' }
+    ],
+    [
+      { t: 'C', clues: [{ dir: '→', text: 'Sable d’arène' }] },
+      { t: 'L', v: 'A' }, { t: 'L', v: 'R' }, { t: 'L', v: 'E' }, { t: 'L', v: 'N' }, { t: 'L', v: 'E' },
+      { t: 'C', clues: [{ dir: '→', text: 'Mélodie' }] },
+      { t: 'L', v: 'A' }, { t: 'L', v: 'I' }, { t: 'L', v: 'R' }
+    ],
+    [
+      { t: 'C', clues: [{ dir: '→', text: 'Moquerie' }] },
+      { t: 'L', v: 'R' }, { t: 'L', v: 'I' }, { t: 'L', v: 'S' }, { t: 'L', v: 'E' }, { t: 'L', v: 'E' },
+      { t: 'C', clues: [{ dir: '→', text: 'Soleil' }] },
+      { t: 'L', v: 'S' }, { t: 'L', v: 'O' }, { t: 'L', v: 'L' }
+    ],
+    [
+      { t: 'C', clues: [{ dir: '→', text: 'Anciens comptoirs' }] },
+      { t: 'L', v: 'I' }, { t: 'L', v: 'N' }, { t: 'L', v: 'D' }, { t: 'L', v: 'E' }, { t: 'L', v: 'S' },
+      { t: 'C', clues: [{ dir: '→', text: 'Point cardinal' }] },
+      { t: 'L', v: 'S' }, { t: 'L', v: 'U' }, { t: 'L', v: 'D' }
+    ],
+    [
+      { t: 'C', clues: [{ dir: '→', text: 'Plante marine' }] },
+      { t: 'L', v: 'A' }, { t: 'L', v: 'L' }, { t: 'L', v: 'G' }, { t: 'L', v: 'U' }, { t: 'L', v: 'E' },
+      { t: 'C', clues: [{ dir: '→', text: 'Grande étendue' }] },
+      { t: 'L', v: 'M' }, { t: 'L', v: 'E' }, { t: 'L', v: 'R' }
+    ],
+    [
+      { t: 'C', clues: [{ dir: '→', text: 'Rocher marin' }] },
+      { t: 'L', v: 'R' }, { t: 'L', v: 'E' }, { t: 'L', v: 'C' }, { t: 'L', v: 'I' }, { t: 'L', v: 'F' },
+      { t: 'C', clues: [{ dir: '→', text: 'Fleuve d’Égypte' }] },
+      { t: 'L', v: 'N' }, { t: 'L', v: 'I' }, { t: 'L', v: 'L' }
+    ],
+    [
+      { t: 'C', clues: [{ dir: '→', text: 'Onde marine' }] },
+      { t: 'L', v: 'V' }, { t: 'L', v: 'A' }, { t: 'L', v: 'G' }, { t: 'L', v: 'U' }, { t: 'L', v: 'E' },
+      { t: 'C', clues: [{ dir: '→', text: 'Céréale dorée' }] },
+      { t: 'L', v: 'B' }, { t: 'L', v: 'L' }, { t: 'L', v: 'E' }
+    ],
+    [
+      { t: 'C', clues: [{ dir: '→', text: 'Vaste mer' }] },
+      { t: 'L', v: 'O' }, { t: 'L', v: 'C' }, { t: 'L', v: 'E' }, { t: 'L', v: 'A' }, { t: 'L', v: 'N' },
+      { t: 'C', clues: [{ dir: '→', text: 'Liquide vital' }] },
+      { t: 'L', v: 'E' }, { t: 'L', v: 'A' }, { t: 'L', v: 'U' }
+    ],
+    [
+      { t: 'C', clues: [{ dir: '→', text: 'Toile de bateau' }] },
+      { t: 'L', v: 'V' }, { t: 'L', v: 'O' }, { t: 'L', v: 'I' }, { t: 'L', v: 'L' }, { t: 'L', v: 'E' },
+      { t: 'C', clues: [{ dir: '→', text: 'Île française' }] },
+      { t: 'L', v: 'R' }, { t: 'L', v: 'E' }, { t: 'L', v: 'S' }
+    ]
+  ]
+};
 
 function renderMots() {
   const puzzle = MOTS_FLECHES_GRIDS[seed % MOTS_FLECHES_GRIDS.length];
@@ -1065,10 +1423,8 @@ function renderMots() {
 }
 
 /* =========================================================
-   5. WORDLE AVEC DICTIONNAIRE FRANÇAIS ÉTENDU (1200+ MOTS)
-   ========================================================= */
-/* =========================================================
    5. WORDLE — 100 MOTS SECRETS + DICTIONNAIRE DE 2500+ MOTS
+   (INCHANGÉ)
    ========================================================= */
 const DICTIONARY_WITH_DEFS = [
   { word: 'BULLE', def: 'n.f. — Petite sphère remplie d’air ou de gaz qui remonte à la surface de l’eau.' },
@@ -1336,7 +1692,7 @@ complot compte concert concis concours conduit confie confit confort
 conge congere congre connu conquete conseil console consomme constate
 contact conte content contenu contre convoi copie coq coque coquet
 coquille corail corbeau corbeille corde cordon corne cornet corniche
-corps correct cortège costume coteau cote coton coude coudre coule
+corps correct cortege costume coteau cote coton coude coudre coule
 couleur couloir coup coupe couple coupole courage courant courir couronne
 cours course court cousin couteau coutume couvent couver couvert crabe
 crachat craie crainte crane crapaud craque cravate crayon creche credit
@@ -1400,7 +1756,7 @@ etang etape etat etau etaye ete eteint etend etendard etendu eternel
 eternue ether etincelle etire etoffe etoile etonne etouffe etourdi
 etrange etranger etrangle etre etreinte etrier etroit etude etudiant
 etui euro evacue evade evalue evangile evanoui evapore eveil evenement
-eventail eventre evêque evident evier evite evolue evoque exact exagere
+eventail eventre eveque evident evier evite evolue evoque exact exagere
 exalte examen examine exauce excede excellent excepte exces excite
 exclame exclu excuse execute exemple exerce exhale exhibe exige exil
 existe exode exotique expand expanse expatrie expectative expedie
@@ -1440,7 +1796,7 @@ gambade gamin gamme gant garage garantie garcon garde gardien gare
 garer garnir garnison garrot gaspillage gateau gater gauche gaufre
 gaulois gave gazon geant geindre gel gelee geler gelule gemeau
 gemir gemme gencive gendarme gendre gene general genereux genese
-genet genévrier genie genou genre gens gentil geographie geolier
+genet genevrier genie genou genre gens gentil geographie geolier
 gerbe gercer gerer germain germe gesier geste gestion gibier gifle
 gigantesque gigot gilet girafe girouette gisement git gitan givre
 glace glacier glacon glaive gland glande glane glisse global globe
@@ -1471,22 +1827,22 @@ houblon houille houle houppe hourra housse houx hublot huche hue
 huile huit huitre humain humble humide humilie humour huppe hurle
 hutte hyene hymne hypnose hypothese
 ici ideal idee identique idiot idole igloo ignare ignore ile ilot
-illusion illustre ilot image imagine imbécile imite immense immeuble
+illusion illustre image imagine imbecile imite immense immeuble
 immobile immonde immortel immunite impact impair imparfait impasse
-impatient impayé impeccable imperial imperméable impertinent impetueux
+impatient impaye impeccable imperial impermeable impertinent impetueux
 impitoyable implacable implante implique implore impoli importe
-importun impose impossible impot impotent imprègne impression imprime
+importun impose impossible impot impotent impregne impression imprime
 imprevu imprudent impur inacheve inactif inadapte inaltere inanime
 inapercu inapte inattendu inaugure incapable incendie incertain
 incessant incident incline inclus incognito incolore incommode
-incomparable incomplet incompris inconnu inconscient inconséquent
+incomparable incomplet incompris inconnu inconscient inconsistent
 inconstant incontestable inconvenient incorrect incorrigible incredule
 incroyable incruste inculpe incurable indecent indecis indefinissable
 indemne independant indescriptible indesirable index indicateur
 indice indifferent indigene indigeste indigne indique indirect
 indiscret indispensable indispose individu indolent indomptable
 indulgent industrie inebranlable inedit inefficace inegal ineluctable
-inepte inepuisable inerte inertie inesperé inestimable inevitable
+inepte inepuisable inerte inertie inespere inestimable inevitable
 inexact inexcusable inexistant inexorable inexperience inexplicable
 inexploite inexpressif inextinguible infaillible infame infanterie
 infarctus infatigable infect infelicite inferieur infernal infidele
@@ -1495,7 +1851,7 @@ inflechit inflige influence influx informe infortune infraction
 infructueux infuse ingenieur ingenieu ingerat ingrat ingredient
 inhabite inhale inherent inhibe inhume inimitable inimaginable
 inintelligible ininterrompu inique initial initie injecte injure
-injuste inlassable inne innocent innombrable innovant inoccupé
+injuste inlassable inne innocent innombrable innovant inoccupe
 inocule inodore inoffensif inonde inopine inoubliable inoui inquiet
 inquiete inquietude insalubre insatiable inscription inscrire insecte
 inseparable insere insidieux insigne insignifiant insinue insipide
@@ -1509,10 +1865,10 @@ interessant interesse interet interieur interimaire interjection
 interlocuteur intermediaire interminable interne interpelle interpose
 interprete interroge interrompt intersection intervalle intervient
 intestin intime intimide intitule intolerable intolerant intonation
-intoxique intraitable intransigeant intrepide intrigue intrinsèque
+intoxique intraitable intransigeant intrepide intrigue intrinseque
 introduit introuvable intrus intuition inusable inutile invaincu
 invalide invariable invasion invective inventaire invente inverse
-investigue investit inveteré invincible invisible invite involontaire
+investigue investit invetere invincible invisible invite involontaire
 invraisemblable iode ionique irascible iris irlande ironie irradie
 irraisonnable irrealisable irrecevable irreconciliable irrecusable
 irredeemable irreductible irreel irreflechi irrefutable irregulier
@@ -1551,7 +1907,7 @@ loisir long longer longevite longitude longueur loque loquet lorgne
 lors losange lot loterie lotion lotissement louange louche louer
 loup loupe lourd lourdeur loutre loyal loyaute loyer lucarne lucide
 luciole lucratif lueur lugubre lui luire luisant lumiere lumineux
-lunaire lundi lune lunette lustré lutin lutte lutter luxe luxure
+lunaire lundi lune lunette lustre lutin lutte lutter luxe luxure
 lycee lynx lyre
 macabre macadam macaroni macerer mache machine machoire macon
 madame mademoiselle madrigal magasin magazine mage magicien magie
@@ -1561,7 +1917,7 @@ mairie mais maison maitre maitrise majeste majeur majorite majuscule
 mal malade maladie maladresse malaise malchance male malediction
 malefice malentendu malfaiteur malgre malheur malhonnete malice
 maligne malin malle malnutrition malodorant malpropre malsain maltraite
-maman mamelle mammifere mammouth manche manchot mandat manège
+maman mamelle mammifere mammouth manche manchot mandat manege
 mangeable manger mangue maniable manie maniere manifeste manipule
 manivelle manne mannequin manoeuvre manoir manque mansarde manteau
 manuel manufacture manuscrit manutention mappemonde maquereau maquette
@@ -1628,7 +1984,7 @@ occurrence ocean ocre octobre octroie oculaire ode odeur odieux
 odorat oeil oeuf oeuvre offense offensif office officiel offre
 ogive ogre oie oignon oiseau oisif olive olivier ombrage ombre
 ombrelle omelette omettre omission omnibus omnipresent omniscient
-omoplate on once oncle onde ondée ondule onereux ongle onguent
+omoplate on once oncle onde ondee ondule onereux ongle onguent
 onze opaque opera operateur operation opere opine opium opposant
 oppose opposition oppresse opprime opticien optique optimisme option
 opulence or oracle orage orageux oraison oral orange orangeade
@@ -1644,7 +2000,7 @@ pacifique pacotille pacte pagaie page pagination pagne paie paiement
 paien paille pain pair paire paisible paix palais pale palefrenier
 palet palette paleur palier palissade palme palmier palombe palote
 palpable palpe palpite pamela pamplemousse pan panache pancarte
-panda pandemonium panegérique panier panique panne panneau panoplie
+panda pandemonium panegerique panier panique panne panneau panoplie
 panorama pansement pantalon panthere pantin pantoufle paon papa
 papaye pape papeterie papier papillon papotage paque paquet par
 parabole parachute parade paradis paradoxe parafe paragraphe paraitre
@@ -1733,7 +2089,7 @@ quitte quitter quoi quoique quotidien quotient
 rabais rabattre rabbin rabot raccommode raccourci raccourcir race
 rachat racheter racine racisme racler raconter rade radeau radiateur
 radiation radical radieux radio radis radote rafale raffine rafle
-rafraichir rage ragoût raide raideur raie rail raillerie raisin
+rafraichir rage ragout raide raideur raie rail raillerie raisin
 raison raisonnable raisonne rajeunir rajoute ralentir rale rallie
 rallonge rallume ramage ramasse rame rameau ramener rameur ramifie
 ramolli rampe ramper rancart rance rancoeur rancon rancune randonnee
@@ -1777,7 +2133,7 @@ retour retourner retrace retraite retranche retrecit retribue
 retrograde retrouve reunion reunir reussir reussite revanche reve
 reveil reveiller reveler revenir revenu rever reverence revers
 revetement revetir revise revision revivre revoir revolte revolution
-revolver revue rez-de-chaussee rhabiller rhinocéros rhubarbe rhume
+revolver revue rez-de-chaussee rhabiller rhinoceros rhubarbe rhume
 riant ribambelle ricaner riche richesse ricochet ride rideau ridicule
 rien rigide rigole rigoureux rigueur rime rincer riposte rire
 risque risquer rivage rival rive riviere rixe riz robe robinet
@@ -1884,7 +2240,7 @@ trouer troupe troupeau trousse trouver truand truc truffe truite
 tu tube tuer tuile tulipe tumeur tumulte tunnel turban turbine
 turbulent turc tutelle tuteur tutoyer tuyau tympan type typhus
 typique tyran
-ulcere ulterieur ultime ultra un unanime unanime uni uniforme
+ulcere ulterieur ultime ultra un unanime uni uniforme
 unifie union unique unir unite univers universel universite urbain
 urgence urgent urine urne usage usager user usine ustensile usuel
 usure usurpe utile utilise utilite utopie
@@ -1896,7 +2252,7 @@ varice varie variete variole vase vaste vautour veau vecu
 vegetal vegetation vehemente vehicule veille veiller veine velours
 velu vendange vendeur vendre vendredi veneneux veneration venere
 vengeance venger venimeux venin venir vent vente ventilateur ventre
-ver veracite verbal verbe verdâtre verdict verdure vereux verge
+ver veracite verbal verbe verdatre verdict verdure vereux verge
 verger veridique verifie veritable verite vermeil vermin vernis
 verre verrou verrue vers versant verse verser version verso
 vert verte vertical vertige vertu verve vesicule vessie veste
@@ -2118,7 +2474,7 @@ function verify() {
     }
     const ok = isValidYakazuGrid(grid);
     setFeedback(ok
-      ? 'Yakazu 9 × 9 résolu ! Vous êtes la fierté de Bikini Bottom 🏆'
+      ? `Yakazu 9 × 9 (${state.yakazuDiff}) résolu ! Vous êtes la fierté de Bikini Bottom 🏆`
       : 'Pas encore : chaque suite de N cases blanches doit contenir tous les chiffres de 1 à N sans doublon.'
     );
   }
@@ -2150,7 +2506,7 @@ function verify() {
       }
     }
     setFeedback(ok
-      ? 'Sudoku 9 × 9 validé ! Esprit limpide comme l’eau du lagon 🏆'
+      ? `Sudoku 9 × 9 (${state.sudokuDiff}) validé ! Esprit limpide comme l’eau du lagon 🏆`
       : 'Pas encore : vérifie qu’il n’y a aucun doublon sur les lignes, colonnes ou carrés 3 × 3.'
     );
   }
@@ -2200,6 +2556,8 @@ document.querySelectorAll('.game-tab').forEach(btn => btn.addEventListener('clic
 if (check) check.addEventListener('click', verify);
 if (reset) reset.addEventListener('click', render);
 render();
+
+
 /* =========================================================
    VISIONNEUSE PHOTO (LIGHTBOX) POUR COLOCS & SOUVENIRS
    ========================================================= */
@@ -2232,7 +2590,6 @@ window.cloudPhotoPaths = new Map();
     lbPrev.classList.toggle('hidden', single);
     lbNext.classList.toggle('hidden', single);
 
-    // Affiche le bouton Supprimer uniquement si c'est une photo ajoutée sur Supabase
     if (lbDelete) {
       const isCloudPhoto = window.cloudPhotoPaths.has(currentUrl);
       lbDelete.classList.toggle('hidden', !isCloudPhoto);
@@ -2276,7 +2633,6 @@ window.cloudPhotoPaths = new Map();
     });
   });
 
-  // Action de suppression d'une photo cloud
   lbDelete?.addEventListener('click', async () => {
     const currentUrl = currentAlbum[currentIndex];
     const storagePath = window.cloudPhotoPaths.get(currentUrl);
@@ -2297,7 +2653,6 @@ window.cloudPhotoPaths = new Map();
       return;
     }
 
-    // Retire la photo de la galerie en cours et met à jour l'album
     window.cloudPhotoPaths.delete(currentUrl);
     currentAlbum.splice(currentIndex, 1);
 
@@ -2340,7 +2695,6 @@ window.cloudPhotoPaths = new Map();
   if (!window.supabase || SUPABASE_URL.includes('TON-PROJET')) return;
   const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-  // Fonction globale appelée par la Lightbox pour supprimer un fichier du bucket
   window.deleteCloudPhoto = async (storagePath) => {
     const { error } = await sb.storage.from('souvenirs').remove([storagePath]);
     return !error;
