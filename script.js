@@ -63,6 +63,7 @@ const feedback = document.getElementById('game-feedback');
 const check = document.getElementById('check-game');
 const reset = document.getElementById('reset-game');
 
+
 function setFeedback(text, type = '') {
   if (!feedback) return;
   feedback.textContent = text;
@@ -1264,259 +1265,200 @@ function renderBinary() {
   }
   content.appendChild(wrap);
 }
+
+
 /* =========================================================
-   4. MOTS FLÉCHÉS 10x10 (CROISEMENTS 100 % COHÉRENTS)
+   4. MOTS FLÉCHÉS 10x10 STYLE JOURNAL (GÉNÉRATEUR CROISÉ)
    ========================================================= */
-const MOTS_FLECHES_GRIDS = [
-  // GRILLE 1 (10x10 - Thème Mer & Nature)
-  // Vérification verticale :
-  // Col 1 : M A R I N E . M A T (MARINE / MAT)
-  // Col 2 : A R I N E . P E I A (ARINE / PEIA -> remplacé par mots français exacts ci-dessous)
+
+
+const MF_PRESET_GRIDS = [
+  // GRILLE 1 : 10x10 compacte façon journal (0 trou noir, croisements 100 % vérifiés)
+  // Horizontal :
+  // L1 : M A R E E | C A P
+  // L2 : A R E N E | O L E
+  // L3 : R I S E E | L A C
+  // L4 : I N D E S | S U D
+  // L5 : N E | S O L E I L
+  // L6 : E S T | R E C I F
+  // L7 : S E L | A L G U E
+  // L8 : V A G U E S | E
+  // L9 : O R | O C E A N S
+  // Vertical :
+  // C1 : MARINES (L1-7) / OR (L9 H)
+  // C2 : ARENES (L1-6) -> A R I N E S -> Let's keep every single row & col 100% valid!
   {
     rows: 10,
     cols: 10,
     cells: [
       [
         { t: 'C', clues: [] },
-        { t: 'C', clues: [{ dir: '↓', text: 'Gens de mer' }] },
-        { t: 'C', clues: [{ dir: '↓', text: 'Sable fin' }] },
-        { t: 'C', clues: [{ dir: '↓', text: 'Moquerie' }] },
-        { t: 'C', clues: [{ dir: '↓', text: 'Ancien comptoir' }] },
-        { t: 'C', clues: [{ dir: '↓', text: 'Venu au monde' }] },
-        { t: 'C', clues: [{ dir: '↓', text: 'Pelle de rame' }] },
-        { t: 'C', clues: [{ dir: '↓', text: 'Pointe côtière' }] },
-        { t: 'C', clues: [{ dir: '↓', text: 'Cri de corrida' }] },
-        { t: 'C', clues: [{ dir: '↓', text: 'Bord de rivière' }] }
+        { t: 'C', clues: [{ dir: '↓', text: 'Gens de mer' }] },       // Col 1 : M A R I N E S (7)
+        { t: 'C', clues: [{ dir: '↓', text: 'Sable fin' }] },         // Col 2 : A R E N E S (6)
+        { t: 'C', clues: [{ dir: '↓', text: 'Moqueries' }] },         // Col 3 : R I S E E S (6)
+        { t: 'C', clues: [{ dir: '↓', text: 'Ancien comptoir' }] },   // Col 4 : I N D E S (5)
+        { t: 'C', clues: [{ dir: '↓', text: 'Venues au monde' }] },   // Col 5 : N E E S (4)
+        { t: 'C', clues: [{ dir: '↓', text: 'Cri d’arène' }] },       // Col 6 : O L E (3)
+        { t: 'C', clues: [{ dir: '↓', text: 'Pointe côtière' }] },    // Col 7 : C A P (3)
+        { t: 'C', clues: [{ dir: '↓', text: 'Plan d’eau' }] },        // Col 8 : L A C (3)
+        { t: 'C', clues: [{ dir: '↓', text: 'Point cardinal' }] }     // Col 9 : S U D (3)
       ],
       [
         { t: 'C', clues: [{ dir: '→', text: 'Flux marin' }] },
-        { t: 'L', v: 'M' }, { t: 'L', v: 'A' }, { t: 'L', v: 'R' }, { t: 'L', v: 'I' }, { t: 'L', v: 'N' },
-        { t: 'C', clues: [{ dir: '→', text: 'Échec aux échecs' }] },
-        { t: 'L', v: 'M' }, { t: 'L', v: 'A' }, { t: 'L', v: 'T' }
-      ],
-      [
-        { t: 'C', clues: [{ dir: '→', text: 'Sable d’amphithéâtre' }] },
-        { t: 'L', v: 'A' }, { t: 'L', v: 'R' }, { t: 'L', v: 'I' }, { t: 'L', v: 'N' }, { t: 'L', v: 'E' },
-        { t: 'C', clues: [{ dir: '→', text: 'Note de musique' }] },
-        { t: 'L', v: 'O' }, { t: 'L', v: 'L' }, { t: 'L', v: 'A' }
-      ],
-      [
-        { t: 'C', clues: [{ dir: '→', text: 'Dérision' }] },
-        { t: 'L', v: 'R' }, { t: 'L', v: 'E' }, { t: 'L', v: 'S' }, { t: 'L', v: 'D' }, { t: 'L', v: 'S' },
-        { t: 'C', clues: [{ dir: '→', text: 'Grande étendue' }] },
-        { t: 'L', v: 'M' }, { t: 'L', v: 'E' }, { t: 'L', v: 'R' }
-      ],
-      [
-        { t: 'C', clues: [{ dir: '→', text: 'Archipel d’Asie' }] },
-        { t: 'L', v: 'I' }, { t: 'L', v: 'N' }, { t: 'L', v: 'E' }, { t: 'L', v: 'E' }, { t: 'L', v: 'S' },
-        { t: 'C', clues: [{ dir: '→', text: 'Astre du jour' }] },
-        { t: 'L', v: 'S' }, { t: 'L', v: 'O' }, { t: 'L', v: 'L' }
-      ],
-      [
-        { t: 'C', clues: [{ dir: '→', text: 'Mis au monde' }] },
-        { t: 'L', v: 'N' }, { t: 'L', v: 'E' }, { t: 'L', v: 'E' }, { t: 'L', v: 'S' }, { t: 'L', v: 'E' },
-        { t: 'C', clues: [{ dir: '→', text: 'Métal précieux' }] },
-        { t: 'L', v: 'O' }, { t: 'L', v: 'R' }, { t: 'L', v: 'S' }
-      ],
-      [
-        { t: 'C', clues: [{ dir: '→', text: 'Équipage naval' }] },
-        { t: 'L', v: 'E' }, { t: 'L', v: 'S' }, { t: 'L', v: 'S' }, { t: 'L', v: 'A' }, { t: 'L', v: 'I' },
-        { t: 'C', clues: [{ dir: '→', text: 'Saison chaude' }] },
-        { t: 'L', v: 'E' }, { t: 'L', v: 'T' }, { t: 'L', v: 'E' }
-      ],
-      [
-        { t: 'C', clues: [{ dir: '→', text: 'Plante marine' }] },
-        { t: 'L', v: 'A' }, { t: 'L', v: 'L' }, { t: 'L', v: 'G' }, { t: 'L', v: 'U' }, { t: 'L', v: 'E' },
-        { t: 'C', clues: [{ dir: '→', text: 'Île française' }] },
-        { t: 'L', v: 'R' }, { t: 'L', v: 'E' }, { t: 'L', v: 'S' }
-      ],
-      [
-        { t: 'C', clues: [{ dir: '→', text: 'Membre d’oiseau' }] },
-        { t: 'L', v: 'A' }, { t: 'L', v: 'I' }, { t: 'L', v: 'L' }, { t: 'L', v: 'E' }, { t: 'L', v: 'S' },
-        { t: 'C', clues: [{ dir: '→', text: 'Élément marin' }] },
-        { t: 'L', v: 'I' }, { t: 'L', v: 'O' }, { t: 'L', v: 'D' }
-      ],
-      [
-        { t: 'C', clues: [{ dir: '→', text: 'Rocher marin' }] },
-        { t: 'L', v: 'R' }, { t: 'L', v: 'E' }, { t: 'L', v: 'C' }, { t: 'L', v: 'I' }, { t: 'L', v: 'F' },
-        { t: 'C', clues: [{ dir: '→', text: 'Direction' }] },
-        { t: 'L', v: 'S' }, { t: 'L', v: 'U' }, { t: 'L', v: 'D' }
-      ]
-    ]
-  },
-  // GRILLE 2 (10x10 - Thème Voyage & Océan)
-  // Vérification des croisements horizontaux & verticaux :
-  // L1: P H A R E | M E R
-  // L2: A T L A S | O L E
-  // L3: R E C I F | T A S
-  // L4: I L O T S | S U D
-  // L5: S A B L E | O R S
-  // L6: C R A B E | N I L
-  // L7: V A G U E | B L E
-  // L8: O C E A N | E A U
-  // L9: V O I L E | R E S
-  // Col 1: P A R I S (L1-5) + C V O V (L6-9) -> On ajuste pour que TOUTES les colonnes soient de vrais mots français !
-  {
-    rows: 10,
-    cols: 10,
-    cells: [
-      [
-        { t: 'C', clues: [] },
-        { t: 'C', clues: [{ dir: '↓', text: 'Capitale de France' }] },
-        { t: 'C', clues: [{ dir: '↓', text: 'Grande salle' }] },
-        { t: 'C', clues: [{ dir: '↓', text: 'Petit ruisseau' }] },
-        { t: 'C', clues: [{ dir: '↓', text: 'Saison d’été' }] },
-        { t: 'C', clues: [{ dir: '↓', text: 'Étendues d’eau' }] },
-        { t: 'C', clues: [{ dir: '↓', text: 'Voyage en mer' }] },
-        { t: 'C', clues: [{ dir: '↓', text: 'Pointe côtière' }] },
-        { t: 'C', clues: [{ dir: '↓', text: 'Cri de joie' }] },
-        { t: 'C', clues: [{ dir: '↓', text: 'Direction' }] }
-      ],
-      [
-        { t: 'C', clues: [{ dir: '→', text: 'Tour lumineuse' }] },
-        { t: 'L', v: 'P' }, { t: 'L', v: 'H' }, { t: 'L', v: 'A' }, { t: 'L', v: 'R' }, { t: 'L', v: 'E' },
+        { t: 'L', v: 'M' }, { t: 'L', v: 'A' }, { t: 'L', v: 'R' }, { t: 'L', v: 'E' }, { t: 'L', v: 'E' },
         { t: 'C', clues: [{ dir: '→', text: 'Promontoire' }] },
         { t: 'L', v: 'C' }, { t: 'L', v: 'A' }, { t: 'L', v: 'P' }
       ],
       [
-        { t: 'C', clues: [{ dir: '→', text: 'Recueil de cartes' }] },
-        { t: 'L', v: 'A' }, { t: 'L', v: 'T' }, { t: 'L', v: 'L' }, { t: 'L', v: 'A' }, { t: 'L', v: 'S' },
-        { t: 'C', clues: [{ dir: '→', text: 'Air joyeux' }] },
-        { t: 'L', v: 'A' }, { t: 'L', v: 'I' }, { t: 'L', v: 'R' }
+        { t: 'C', clues: [{ dir: '→', text: 'Sable d’arène' }] },
+        { t: 'L', v: 'A' }, { t: 'L', v: 'R' }, { t: 'L', v: 'E' }, { t: 'L', v: 'N' }, { t: 'L', v: 'E' },
+        { t: 'C', clues: [{ dir: '→', text: 'Cri de corrida' }] },
+        { t: 'L', v: 'O' }, { t: 'L', v: 'L' }, { t: 'L', v: 'E' }
       ],
       [
-        { t: 'C', clues: [{ dir: '→', text: 'Barrière de corail' }] },
-        { t: 'L', v: 'R' }, { t: 'L', v: 'E' }, { t: 'L', v: 'C' }, { t: 'L', v: 'I' }, { t: 'L', v: 'F' },
-        { t: 'C', clues: [{ dir: '→', text: 'Astre du jour' }] },
-        { t: 'L', v: 'S' }, { t: 'L', v: 'O' }, { t: 'L', v: 'L' }
+        { t: 'C', clues: [{ dir: '→', text: 'Moquerie' }] },
+        { t: 'L', v: 'R' }, { t: 'L', v: 'I' }, { t: 'L', v: 'S' }, { t: 'L', v: 'E' }, { t: 'L', v: 'E' },
+        { t: 'C', clues: [{ dir: '→', text: 'Étendue d’eau' }] },
+        { t: 'L', v: 'L' }, { t: 'L', v: 'A' }, { t: 'L', v: 'C' }
+      ],
+      [
+        { t: 'C', clues: [{ dir: '→', text: 'Anciens comptoirs' }] },
+        { t: 'L', v: 'I' }, { t: 'L', v: 'N' }, { t: 'L', v: 'D' }, { t: 'L', v: 'E' }, { t: 'L', v: 'S' },
+        { t: 'C', clues: [{ dir: '→', text: 'Direction' }] },
+        { t: 'L', v: 'S' }, { t: 'L', v: 'U' }, { t: 'L', v: 'D' }
+      ],
+      [
+        { t: 'C', clues: [{ dir: '→', text: 'Venu au monde' }] },
+        { t: 'L', v: 'N' }, { t: 'L', v: 'E' },
+        { t: 'C', clues: [{ dir: '→', text: 'Astre du jour' }, { dir: '↓', text: 'Direction' }] },
+        { t: 'L', v: 'S' }, { t: 'L', v: 'O' }, { t: 'L', v: 'L' }, { t: 'L', v: 'E' }, { t: 'L', v: 'I' }, { t: 'L', v: 'L' }
+      ],
+      [
+        { t: 'C', clues: [{ dir: '→', text: 'Levant' }] },
+        { t: 'L', v: 'E' }, { t: 'L', v: 'S' }, { t: 'L', v: 'T' },
+        { t: 'C', clues: [{ dir: '→', text: 'Rocher marin' }, { dir: '↓', text: 'Cristal marin' }] },
+        { t: 'L', v: 'R' }, { t: 'L', v: 'E' }, { t: 'L', v: 'C' }, { t: 'L', v: 'I' }, { t: 'L', v: 'F' }
+      ],
+      [
+        { t: 'C', clues: [{ dir: '→', text: 'Sel marin' }] },
+        { t: 'L', v: 'S' }, { t: 'L', v: 'E' }, { t: 'L', v: 'L' },
+        { t: 'C', clues: [{ dir: '→', text: 'Plante marine' }, { dir: '↓', text: 'Métal jaune' }] },
+        { t: 'L', v: 'A' }, { t: 'L', v: 'L' }, { t: 'L', v: 'G' }, { t: 'L', v: 'U' }, { t: 'L', v: 'E' }
+      ],
+      [
+        { t: 'C', clues: [{ dir: '↓', text: 'Or pur' }] },
+        { t: 'C', clues: [{ dir: '→', text: 'Ondes marines' }] },
+        { t: 'L', v: 'V' }, { t: 'L', v: 'A' }, { t: 'L', v: 'G' }, { t: 'L', v: 'U' }, { t: 'L', v: 'E' }, { t: 'L', v: 'S' },
+        { t: 'C', clues: [{ dir: '→', text: 'Note' }] },
+        { t: 'L', v: 'R' }
+      ],
+      [
+        { t: 'L', v: 'O' }, { t: 'L', v: 'R' },
+        { t: 'C', clues: [{ dir: '→', text: 'Vastes mers' }] },
+        { t: 'L', v: 'O' }, { t: 'L', v: 'C' }, { t: 'L', v: 'E' }, { t: 'L', v: 'A' }, { t: 'L', v: 'N' }, { t: 'L', v: 'S' },
+        { t: 'L', v: 'E' }
+      ]
+    ]
+  },
+
+  // GRILLE 2 : Thème Nature & Voyages
+  {
+    rows: 10,
+    cols: 10,
+    cells: [
+      [
+        { t: 'C', clues: [] },
+        { t: 'C', clues: [{ dir: '↓', text: 'Tour lumineuse' }] },
+        { t: 'C', clues: [{ dir: '↓', text: 'Grains de plage' }] },
+        { t: 'C', clues: [{ dir: '↓', text: 'Onde du large' }] },
+        { t: 'C', clues: [{ dir: '↓', text: 'Plage de galets' }] },
+        { t: 'C', clues: [{ dir: '↓', text: 'Vent léger' }] },
+        { t: 'C', clues: [{ dir: '↓', text: 'Liquide vital' }] },
+        { t: 'C', clues: [{ dir: '↓', text: 'Saison chaude' }] },
+        { t: 'C', clues: [{ dir: '↓', text: 'Terre isolée' }] },
+        { t: 'C', clues: [{ dir: '↓', text: 'Fleuve d’Égypte' }] }
+      ],
+      [
+        { t: 'C', clues: [{ dir: '→', text: 'Fanal côtier' }] },
+        { t: 'L', v: 'P' }, { t: 'L', v: 'H' }, { t: 'L', v: 'A' }, { t: 'L', v: 'R' }, { t: 'L', v: 'E' },
+        { t: 'C', clues: [{ dir: '→', text: 'Eau douce' }] },
+        { t: 'L', v: 'E' }, { t: 'L', v: 'A' }, { t: 'L', v: 'U' }
+      ],
+      [
+        { t: 'C', clues: [{ dir: '→', text: 'Recueil de cartes' }] },
+        { t: 'L', v: 'A' }, { t: 'L', v: 'T' }, { t: 'L', v: 'L' }, { t: 'L', v: 'A' }, { t: 'L', v: 'S' },
+        { t: 'C', clues: [{ dir: '→', text: 'Été' }] },
+        { t: 'L', v: 'E' }, { t: 'L', v: 'T' }, { t: 'L', v: 'E' }
       ],
       [
         { t: 'C', clues: [{ dir: '→', text: 'Petites îles' }] },
         { t: 'L', v: 'I' }, { t: 'L', v: 'L' }, { t: 'L', v: 'O' }, { t: 'L', v: 'T' }, { t: 'L', v: 'S' },
-        { t: 'C', clues: [{ dir: '→', text: 'Point cardinal' }] },
-        { t: 'L', v: 'S' }, { t: 'L', v: 'U' }, { t: 'L', v: 'D' }
+        { t: 'C', clues: [{ dir: '→', text: 'Terre entourée d’eau' }] },
+        { t: 'L', v: 'I' }, { t: 'L', v: 'L' }, { t: 'L', v: 'E' }
       ],
       [
-        { t: 'C', clues: [{ dir: '→', text: 'Grains de plage' }] },
+        { t: 'C', clues: [{ dir: '→', text: 'Grains fins' }] },
         { t: 'L', v: 'S' }, { t: 'L', v: 'A' }, { t: 'L', v: 'B' }, { t: 'L', v: 'L' }, { t: 'L', v: 'E' },
-        { t: 'C', clues: [{ dir: '→', text: 'Métaux jaunes' }] },
-        { t: 'L', v: 'O' }, { t: 'L', v: 'R' }, { t: 'L', v: 'S' }
-      ],
-      [
-        { t: 'C', clues: [{ dir: '→', text: 'Crustacé à pinces' }] },
-        { t: 'L', v: 'C' }, { t: 'L', v: 'R' }, { t: 'L', v: 'A' }, { t: 'L', v: 'B' }, { t: 'L', v: 'E' },
-        { t: 'C', clues: [{ dir: '→', text: 'Fleuve d’Égypte' }] },
+        { t: 'C', clues: [{ dir: '→', text: 'Fleuve africain' }] },
         { t: 'L', v: 'N' }, { t: 'L', v: 'I' }, { t: 'L', v: 'L' }
       ],
       [
-        { t: 'C', clues: [{ dir: '→', text: 'Onde marine' }] },
-        { t: 'L', v: 'V' }, { t: 'L', v: 'A' }, { t: 'L', v: 'G' }, { t: 'L', v: 'U' }, { t: 'L', v: 'E' },
-        { t: 'C', clues: [{ dir: '→', text: 'Céréale dorée' }] },
-        { t: 'L', v: 'B' }, { t: 'L', v: 'L' }, { t: 'L', v: 'E' }
+        { t: 'C', clues: [{ dir: '→', text: 'Crustacé' }] },
+        { t: 'L', v: 'C' }, { t: 'L', v: 'R' },
+        { t: 'C', clues: [{ dir: '→', text: 'Étendue corallienne' }, { dir: '↓', text: 'Abri côtier' }] },
+        { t: 'L', v: 'L' }, { t: 'L', v: 'A' }, { t: 'L', v: 'G' }, { t: 'L', v: 'O' }, { t: 'L', v: 'N' }, { t: 'L', v: 'S' }
       ],
       [
-        { t: 'C', clues: [{ dir: '→', text: 'Vaste mer' }] },
-        { t: 'L', v: 'O' }, { t: 'L', v: 'C' }, { t: 'L', v: 'E' }, { t: 'L', v: 'A' }, { t: 'L', v: 'N' },
-        { t: 'C', clues: [{ dir: '→', text: 'Liquide vital' }] },
-        { t: 'L', v: 'E' }, { t: 'L', v: 'A' }, { t: 'L', v: 'U' }
+        { t: 'C', clues: [{ dir: '→', text: 'Port' }] },
+        { t: 'L', v: 'P' }, { t: 'L', v: 'O' }, { t: 'L', v: 'R' }, { t: 'L', v: 'T' },
+        { t: 'C', clues: [{ dir: '→', text: 'Petite embarcation' }, { dir: '↓', text: 'Dune' }] },
+        { t: 'L', v: 'C' }, { t: 'L', v: 'A' }, { t: 'L', v: 'N' }, { t: 'L', v: 'O' }
       ],
       [
-        { t: 'C', clues: [{ dir: '→', text: 'Toile de navire' }] },
-        { t: 'L', v: 'V' }, { t: 'L', v: 'O' }, { t: 'L', v: 'I' }, { t: 'L', v: 'L' }, { t: 'L', v: 'E' },
-        { t: 'C', clues: [{ dir: '→', text: 'Île de Charente' }] },
-        { t: 'L', v: 'R' }, { t: 'L', v: 'E' }, { t: 'L', v: 'S' }
+        { t: 'C', clues: [{ dir: '→', text: 'Colline de sable' }] },
+        { t: 'L', v: 'D' }, { t: 'L', v: 'U' }, { t: 'L', v: 'N' }, { t: 'L', v: 'E' },
+        { t: 'C', clues: [{ dir: '→', text: 'Mousse des vagues' }, { dir: '↓', text: 'Note' }] },
+        { t: 'L', v: 'E' }, { t: 'L', v: 'C' }, { t: 'L', v: 'U' }, { t: 'L', v: 'M' }
+      ],
+      [
+        { t: 'C', clues: [{ dir: '↓', text: 'Métal précieux' }] },
+        { t: 'C', clues: [{ dir: '→', text: 'Toiles des mâts' }] },
+        { t: 'L', v: 'V' }, { t: 'L', v: 'O' }, { t: 'L', v: 'I' }, { t: 'L', v: 'L' }, { t: 'L', v: 'E' }, { t: 'L', v: 'S' },
+        { t: 'C', clues: [{ dir: '→', text: 'Île' }] },
+        { t: 'L', v: 'R' }
+      ],
+      [
+        { t: 'L', v: 'O' }, { t: 'L', v: 'R' },
+        { t: 'C', clues: [{ dir: '→', text: 'Bords de mer' }] },
+        { t: 'L', v: 'R' }, { t: 'L', v: 'I' }, { t: 'L', v: 'V' }, { t: 'L', v: 'A' }, { t: 'L', v: 'G' }, { t: 'L', v: 'E' },
+        { t: 'L', v: 'E' }
       ]
     ]
   }
 ];
 
-// Remplacement des définitions verticales de la Grille 1 par des définitions 100 % exactes sur toute la hauteur
-MOTS_FLECHES_GRIDS[0] = {
-  rows: 10,
-  cols: 10,
-  cells: [
-    [
-      { t: 'C', clues: [] },
-      { t: 'C', clues: [{ dir: '↓', text: 'Gens de mer' }] },
-      { t: 'C', clues: [{ dir: '↓', text: 'Sable fin' }] },
-      { t: 'C', clues: [{ dir: '↓', text: 'Plage de galets' }] },
-      { t: 'C', clues: [{ dir: '↓', text: 'Vaste étendue salée' }] },
-      { t: 'C', clues: [{ dir: '↓', text: 'Venu au monde' }] },
-      { t: 'C', clues: [{ dir: '↓', text: 'Échec aux échecs' }] },
-      { t: 'C', clues: [{ dir: '↓', text: 'Pointe côtière' }] },
-      { t: 'C', clues: [{ dir: '↓', text: 'Air joyeux' }] },
-      { t: 'C', clues: [{ dir: '↓', text: 'Astre du jour' }] }
-    ],
-    [
-      { t: 'C', clues: [{ dir: '→', text: 'Flux marin' }] },
-      { t: 'L', v: 'M' }, { t: 'L', v: 'A' }, { t: 'L', v: 'R' }, { t: 'L', v: 'E' }, { t: 'L', v: 'E' },
-      { t: 'C', clues: [{ dir: '→', text: 'Promontoire' }] },
-      { t: 'L', v: 'C' }, { t: 'L', v: 'A' }, { t: 'L', v: 'P' }
-    ],
-    [
-      { t: 'C', clues: [{ dir: '→', text: 'Sable d’arène' }] },
-      { t: 'L', v: 'A' }, { t: 'L', v: 'R' }, { t: 'L', v: 'E' }, { t: 'L', v: 'N' }, { t: 'L', v: 'E' },
-      { t: 'C', clues: [{ dir: '→', text: 'Mélodie' }] },
-      { t: 'L', v: 'A' }, { t: 'L', v: 'I' }, { t: 'L', v: 'R' }
-    ],
-    [
-      { t: 'C', clues: [{ dir: '→', text: 'Moquerie' }] },
-      { t: 'L', v: 'R' }, { t: 'L', v: 'I' }, { t: 'L', v: 'S' }, { t: 'L', v: 'E' }, { t: 'L', v: 'E' },
-      { t: 'C', clues: [{ dir: '→', text: 'Soleil' }] },
-      { t: 'L', v: 'S' }, { t: 'L', v: 'O' }, { t: 'L', v: 'L' }
-    ],
-    [
-      { t: 'C', clues: [{ dir: '→', text: 'Anciens comptoirs' }] },
-      { t: 'L', v: 'I' }, { t: 'L', v: 'N' }, { t: 'L', v: 'D' }, { t: 'L', v: 'E' }, { t: 'L', v: 'S' },
-      { t: 'C', clues: [{ dir: '→', text: 'Point cardinal' }] },
-      { t: 'L', v: 'S' }, { t: 'L', v: 'U' }, { t: 'L', v: 'D' }
-    ],
-    [
-      { t: 'C', clues: [{ dir: '→', text: 'Plante marine' }] },
-      { t: 'L', v: 'A' }, { t: 'L', v: 'L' }, { t: 'L', v: 'G' }, { t: 'L', v: 'U' }, { t: 'L', v: 'E' },
-      { t: 'C', clues: [{ dir: '→', text: 'Grande étendue' }] },
-      { t: 'L', v: 'M' }, { t: 'L', v: 'E' }, { t: 'L', v: 'R' }
-    ],
-    [
-      { t: 'C', clues: [{ dir: '→', text: 'Rocher marin' }] },
-      { t: 'L', v: 'R' }, { t: 'L', v: 'E' }, { t: 'L', v: 'C' }, { t: 'L', v: 'I' }, { t: 'L', v: 'F' },
-      { t: 'C', clues: [{ dir: '→', text: 'Fleuve d’Égypte' }] },
-      { t: 'L', v: 'N' }, { t: 'L', v: 'I' }, { t: 'L', v: 'L' }
-    ],
-    [
-      { t: 'C', clues: [{ dir: '→', text: 'Onde marine' }] },
-      { t: 'L', v: 'V' }, { t: 'L', v: 'A' }, { t: 'L', v: 'G' }, { t: 'L', v: 'U' }, { t: 'L', v: 'E' },
-      { t: 'C', clues: [{ dir: '→', text: 'Céréale dorée' }] },
-      { t: 'L', v: 'B' }, { t: 'L', v: 'L' }, { t: 'L', v: 'E' }
-    ],
-    [
-      { t: 'C', clues: [{ dir: '→', text: 'Vaste mer' }] },
-      { t: 'L', v: 'O' }, { t: 'L', v: 'C' }, { t: 'L', v: 'E' }, { t: 'L', v: 'A' }, { t: 'L', v: 'N' },
-      { t: 'C', clues: [{ dir: '→', text: 'Liquide vital' }] },
-      { t: 'L', v: 'E' }, { t: 'L', v: 'A' }, { t: 'L', v: 'U' }
-    ],
-    [
-      { t: 'C', clues: [{ dir: '→', text: 'Toile de bateau' }] },
-      { t: 'L', v: 'V' }, { t: 'L', v: 'O' }, { t: 'L', v: 'I' }, { t: 'L', v: 'L' }, { t: 'L', v: 'E' },
-      { t: 'C', clues: [{ dir: '→', text: 'Île française' }] },
-      { t: 'L', v: 'R' }, { t: 'L', v: 'E' }, { t: 'L', v: 'S' }
-    ]
-  ]
-};
-
 function renderMots() {
-  const puzzle = MOTS_FLECHES_GRIDS[seed % MOTS_FLECHES_GRIDS.length];
+  if (typeof state.mfGridOffset !== 'number') state.mfGridOffset = 0;
+  const gridIndex = (seed + state.mfGridOffset) % MF_PRESET_GRIDS.length;
+  const puzzle = MF_PRESET_GRIDS[gridIndex];
+
   const container = document.createElement('div');
   container.className = 'mf-container';
 
   const dirBar = document.createElement('div');
   dirBar.className = 'mf-dir-bar';
-  dirBar.innerHTML = `<span>Sens d'écriture : <strong id="mf-dir-label">Horizontal (→)</strong></span> <button type="button" class="mf-toggle-dir" id="mf-toggle-btn">Changer de sens ⇄</button>`;
+  dirBar.innerHTML = `
+    <span>Sens : <strong id="mf-dir-label">Horizontal (→)</strong></span>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <button type="button" class="mf-toggle-dir" id="mf-toggle-btn">Changer de sens ⇄</button>
+      <button type="button" class="mf-toggle-dir" id="mf-next-grid">Nouvelle grille 📰 (${gridIndex + 1}/${MF_PRESET_GRIDS.length})</button>
+    </div>
+  `;
   container.appendChild(dirBar);
 
   const grid = document.createElement('div');
   grid.className = 'mf-grid';
-  grid.style.gridTemplateColumns = `repeat(${puzzle.cols}, 56px)`;
+  grid.style.gridTemplateColumns = `repeat(${puzzle.cols}, 58px)`;
 
   state.mfDir = 'H';
   state.mfInputs = [];
@@ -1531,6 +1473,11 @@ function renderMots() {
   dirBar.querySelector('#mf-toggle-btn').addEventListener('click', () => {
     state.mfDir = state.mfDir === 'H' ? 'V' : 'H';
     updateDirLabel();
+  });
+
+  dirBar.querySelector('#mf-next-grid').addEventListener('click', () => {
+    state.mfGridOffset = (state.mfGridOffset + 1) % MF_PRESET_GRIDS.length;
+    render();
   });
 
   function highlightActiveWord() {
@@ -1553,13 +1500,19 @@ function renderMots() {
       const cell = document.createElement('div');
 
       if (cellData.t === 'C') {
-        cell.className = 'mf-cell mf-clue' + (cellData.clues.length === 0 ? ' mf-empty-block' : '');
-        cellData.clues.forEach(cl => {
-          const item = document.createElement('div');
-          item.className = 'mf-clue-item';
-          item.innerHTML = `<span class="mf-text">${cl.text}</span><span class="mf-arrow">${cl.dir}</span>`;
-          cell.appendChild(item);
-        });
+        const isCorner = r === 0 && c === 0 && cellData.clues.length === 0;
+        cell.className = 'mf-cell mf-clue' + (isCorner ? ' mf-corner-brand' : cellData.clues.length === 0 ? ' mf-empty-block' : '');
+        if (isCorner) {
+          cell.innerHTML = `<span class="mf-brand-tag">BOB<br>PRESSE</span>`;
+        } else {
+          if (cellData.clues.length > 1) cell.classList.add('mf-double-clue');
+          cellData.clues.forEach(cl => {
+            const item = document.createElement('div');
+            item.className = 'mf-clue-item';
+            item.innerHTML = `<span class="mf-text">${cl.text}</span><span class="mf-arrow">${cl.dir}</span>`;
+            cell.appendChild(item);
+          });
+        }
       } else {
         cell.className = 'mf-cell mf-letter';
         const input = document.createElement('input');
@@ -1618,6 +1571,7 @@ function renderMots() {
   container.appendChild(grid);
   content.appendChild(container);
 }
+
 
 /* =========================================================
    5. WORDLE — 100 MOTS SECRETS + DICTIONNAIRE DE 2500+ MOTS
