@@ -2493,7 +2493,7 @@ window.cloudPhotoPaths = new Map();
       if (error) throw error;
 
       uploadStatus.textContent = '✅ Photo ajoutée à l’album !';
-      uploadForm.reset();
+      photoInput.value = '';
       fileNameSpan.textContent = 'Aucun fichier';
       await loadCloudPhotos();
     } catch (err) {
