@@ -2284,3 +2284,167 @@ render();
     if (e.key === 'ArrowRight') stepLightbox(1);
   });
 })();
+
+/* =========================================================
+   GALERIE PRIVÉE & UPLOAD SUPABASE
+   ========================================================= */
+(function initPrivateGallery() {
+  // 1. TES VALEURS SUPABASE :
+  const SUPABASE_URL = 'https://pigluqwmsdvmjnhkxfss.supabase.co';
+  const SUPABASE_ANON_KEY = 'sb_publishable_-dlK2vH7HrHsQLHoJ2mnUw_ANWjpLsQ';
+  const COLOC_EMAIL = 'coloc@bobhouse.fr';
+
+  if (!window.supabase || SUPABASE_URL.includes('TON-PROJET')) return;
+  const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+  const lockBox = document.getElementById('souvenirs-lock');
+  const unlockedBox = document.getElementById('souvenirs-unlocked');
+  const unlockForm = document.getElementById('unlock-form');
+  const pwdInput = document.getElementById('souvenirs-password');
+  const lockError = document.getElementById('lock-error');
+  const lockBtn = document.getElementById('lock-btn');
+
+  const uploadForm = document.getElementById('upload-form');
+  const albumSelect = document.getElementById('album-select');
+  const photoInput = document.getElementById('photo-input');
+  const fileNameSpan = document.getElementById('file-name');
+  const uploadStatus = document.getElementById('upload-status');
+  const uploadBtn = document.getElementById('upload-btn');
+
+  // Affiche le nom du fichier choisi
+  photoInput?.addEventListener('change', () => {
+    fileNameSpan.textContent = photoInput.files[0] ? photoInput.files[0].name : 'Aucun fichier';
+  });
+
+  // Compresse l'image côté navigateur avant envoi (max 1400px, qualité 82%)
+  function compressImage(file) {
+    return new Promise((resolve) => {
+      const img = new Image();
+      const url = URL.createObjectURL(file);
+      img.onload = () => {
+        URL.revokeObjectURL(url);
+        const maxDim = 1400;
+        let { width, height } = img;
+        if (width > maxDim || height > maxDim) {
+          if (width > height) {
+            height = Math.round((height * maxDim) / width);
+            width = maxDim;
+          } else {
+            width = Math.round((width * maxDim) / height);
+            height = maxDim;
+          }
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        canvas.getContext('2d').drawImage(img, 0, 0, width, height);
+        canvas.toBlob((blob) => resolve(blob || file), 'image/jpeg', 0.82);
+      };
+      img.onerror = () => resolve(file);
+      img.src = url;
+    });
+  }
+
+  // Charge les photos Supabase et les ajoute aux data-photos de chaque album
+  async function loadCloudPhotos() {
+    const figures = document.querySelectorAll('.memory[data-album]');
+    for (const fig of figures) {
+      const album = fig.dataset.album;
+      const img = fig.querySelector('.memory-photo');
+      if (!img) continue;
+
+      // Conserve tes photos locales d'origine
+      if (!img.dataset.basePhotos) {
+        img.dataset.basePhotos = img.dataset.photos || img.getAttribute('src');
+      }
+
+      const { data: files, error } = await sb.storage.from('souvenirs').list(album, {
+        limit: 100,
+        sortBy: { column: 'created_at', order: 'desc' }
+      });
+
+      if (error || !files) continue;
+
+      const validFiles = files.filter(f => f.name && !f.name.startsWith('.'));
+      if (validFiles.length === 0) continue;
+
+      // Génère des URLs signées valables 2 heures pour chaque photo privée
+      const paths = validFiles.map(f => `${album}/${f.name}`);
+      const { data: signed } = await sb.storage.from('souvenirs').createSignedUrls(paths, 7200);
+
+      if (signed) {
+        const cloudUrls = signed.map(item => item.signedUrl).filter(Boolean);
+        const baseList = img.dataset.basePhotos.split(',').map(s => s.trim()).filter(Boolean);
+        img.dataset.photos = [...cloudUrls, ...baseList].join(', ');
+      }
+    }
+  }
+
+  function setUnlocked(isUnlocked) {
+    lockBox.classList.toggle('hidden', isUnlocked);
+    unlockedBox.classList.toggle('hidden', !isUnlocked);
+    if (isUnlocked) loadCloudPhotos();
+  }
+
+  // Vérifie si l'utilisateur est déjà connecté au chargement de la page
+  sb.auth.getSession().then(({ data: { session } }) => {
+    setUnlocked(Boolean(session));
+  });
+
+  // Soumission du mot de passe
+  unlockForm?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    lockError.textContent = 'Vérification...';
+    const { error } = await sb.auth.signInWithPassword({
+      email: COLOC_EMAIL,
+      password: pwdInput.value
+    });
+
+    if (error) {
+      lockError.textContent = '❌ Mauvais mot de passe, essaie encore !';
+    } else {
+      lockError.textContent = '';
+      pwdInput.value = '';
+      setUnlocked(true);
+    }
+  });
+
+  // Verrouillage manuel
+  lockBtn?.addEventListener('click', async () => {
+    await sb.auth.signOut();
+    setUnlocked(false);
+  });
+
+  // Envoi d'une nouvelle photo
+  uploadForm?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const file = photoInput.files[0];
+    if (!file) return;
+
+    uploadBtn.disabled = true;
+    uploadStatus.textContent = 'Compression et envoi en cours... 🫧';
+
+    try {
+      const compressed = await compressImage(file);
+      const album = albumSelect.value;
+      const safeName = `${Date.now()}_${Math.random().toString(36).slice(2, 7)}.jpg`;
+      const path = `${album}/${safeName}`;
+
+      const { error } = await sb.storage.from('souvenirs').upload(path, compressed, {
+        contentType: 'image/jpeg',
+        upsert: false
+      });
+
+      if (error) throw error;
+
+      uploadStatus.textContent = '✅ Photo ajoutée à l’album !';
+      uploadForm.reset();
+      fileNameSpan.textContent = 'Aucun fichier';
+      await loadCloudPhotos();
+    } catch (err) {
+      uploadStatus.textContent = '❌ Erreur lors de l’envoi : ' + err.message;
+    } finally {
+      uploadBtn.disabled = false;
+    }
+  });
+})();

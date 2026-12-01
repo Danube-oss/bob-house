@@ -85,54 +85,91 @@
       </div>
     </section>
 
-    <section class="memory-section section" id="souvenirs">
+<section class="memory-section section" id="souvenirs">
       <div class="section-heading light-heading">
         <p class="eyebrow">Archives classées (à peu près)</p>
         <h2>Le musée des <span>souvenirs</span></h2>
         <p>Clique sur un album pour afficher les photos en grand et les faire défiler.</p>
       </div>
-      <div class="memory-grid">
-        <figure class="memory memory-large">
-          <img class="memory-photo"
-               src="images/1ad07697-2bc1-4bf6-8344-72106d429d53.jpg"
-               data-photos="images/1ad07697-2bc1-4bf6-8344-72106d429d53.jpg, images/asterix.jpg, images/0.jpg , images/IMG_6385.jpg, images/exam.jpg , images/lesbienne.jpg,images/IMG_9815.jpg   "
-               alt="Les aventures de la coloc">
-          <figcaption><b>Les aventures</b><span>Un souvenir à raconter…</span></figcaption>
-        </figure>
 
-        <figure class="memory">
-          <img class="memory-photo"
-               src="images/IMG_0255.jpg"
-               data-photos="images/IMG_0255.jpg  , images/IMG_5509.jpg, images/petard.jpg, images/anniv.jpg, images/bisous.jpg, images/duo.jpg, images/4.jpg, images/volley.jpg, images/IMG_2408.jpg, images/IMG_4913.jpg "
-               alt="Les soirées de la coloc">
-          <figcaption><b>Les soirées</b><span>On a souvent finit dans des états lamentable </span></figcaption>
-        </figure>
+      <!-- ÉCRAN DE MOT DE PASSE -->
+      <div id="souvenirs-lock" class="lock-box">
+        <div class="lock-icon">🔒</div>
+        <h3>Dossiers confidentiels</h3>
+        <p>Entre le mot de passe de La Bob House pour voir et ajouter des souvenirs.</p>
+        <form id="unlock-form" class="lock-form">
+          <input type="password" id="souvenirs-password" placeholder="Mot de passe secret..." required>
+          <button type="submit" class="button button-primary">Déverrouiller 🫧</button>
+        </form>
+        <p id="lock-error" class="lock-error"></p>
+      </div>
 
-        <figure class="memory">
-          <img class="memory-photo"
-               src="images/IMG_6235.jpg"
-               data-photos="images/IMG_6235.jpg,images/IMG_0443.jpg, images/IMG_0451.jpg"
-               alt="Les festins de la coloc">
-          <figcaption><b>Les festins</b><span>Chef-d'œuvre ou catastrophe ?</span></figcaption>
-        </figure>
+      <!-- CONTENU DÉVERROUILLÉ (MASQUÉ PAR DÉFAUT) -->
+      <div id="souvenirs-unlocked" class="hidden">
+        
+        <!-- BARRE D'AJOUT DE PHOTO -->
+        <div class="upload-bar">
+          <form id="upload-form" class="upload-form">
+            <select id="album-select" aria-label="Choisir un album">
+              <option value="aventures">📁 Les aventures</option>
+              <option value="soirees">🎉 Les soirées</option>
+              <option value="festins">🍔 Les festins</option>
+              <option value="dossiers">🤫 Les dossiers</option>
+              <option value="copains">🍻 Les copains</option>
+            </select>
+            <label class="file-btn">
+              📸 Choisir une photo
+              <input type="file" id="photo-input" accept="image/*" required hidden>
+            </label>
+            <span id="file-name" class="file-name">Aucun fichier</span>
+            <button type="submit" class="button button-primary" id="upload-btn">Ajouter</button>
+          </form>
+          <button type="button" id="lock-btn" class="lock-action-btn" title="Verrouiller">🔒 Verrouiller</button>
+        </div>
+        <p id="upload-status" class="upload-status"></p>
 
-        <figure class="memory">
-          <img class="memory-photo"
-               src="images/IMG_6370.jpg"
-               data-photos="images/IMG_6370.jpg, images/IMG_6297.jpg, images/IMG_6130.jpg, images/honneur.jpg, images/IMG_0251.jpg"
-               alt="Les dossiers de la coloc">
-          <figcaption><b>Les dossiers</b><span>Sans commentaire.</span></figcaption>
-        </figure>
+        <!-- TES ALBUMS EXISTANTS (avec data-album ajouté) -->
+        <div class="memory-grid">
+          <figure class="memory memory-large" data-album="aventures">
+            <img class="memory-photo"
+                 src="images/1ad07697-2bc1-4bf6-8344-72106d429d53.jpg"
+                 data-photos="images/1ad07697-2bc1-4bf6-8344-72106d429d53.jpg, images/asterix.jpg, images/0.jpg, images/IMG_6385.jpg, images/exam.jpg, images/lesbienne.jpg, images/IMG_9815.jpg"
+                 alt="Les aventures de la coloc">
+            <figcaption><b>Les aventures</b><span>Un souvenir à raconter…</span></figcaption>
+          </figure>
 
-                <figure class="memory">
-          <img class="memory-photo"
-               src="images/plage.jpg"
-               data-photos="images/plage.jpg  , images/bus.jpg, images/P1110028.jpg, images/IMG_1897.jpg, images/IMG_5531.jpg "
-               alt="Les soirées de la coloc">
-          <figcaption><b>Les copains </b><span>Ce qui se passe avec la team</span></figcaption>
-        </figure>
+          <figure class="memory" data-album="soirees">
+            <img class="memory-photo"
+                 src="images/IMG_0255.jpg"
+                 data-photos="images/IMG_0255.jpg, images/IMG_5509.jpg, images/petard.jpg, images/anniv.jpg, images/bisous.jpg, images/duo.jpg, images/4.jpg, images/volley.jpg, images/IMG_2408.jpg, images/IMG_4913.jpg"
+                 alt="Les soirées de la coloc">
+            <figcaption><b>Les soirées</b><span>On a souvent finit dans des états lamentable</span></figcaption>
+          </figure>
 
+          <figure class="memory" data-album="festins">
+            <img class="memory-photo"
+                 src="images/IMG_6235.jpg"
+                 data-photos="images/IMG_6235.jpg, images/IMG_0443.jpg, images/IMG_0451.jpg"
+                 alt="Les festins de la coloc">
+            <figcaption><b>Les festins</b><span>Chef-d'œuvre ou catastrophe ?</span></figcaption>
+          </figure>
 
+          <figure class="memory" data-album="dossiers">
+            <img class="memory-photo"
+                 src="images/IMG_6370.jpg"
+                 data-photos="images/IMG_6370.jpg, images/IMG_6297.jpg, images/IMG_6130.jpg, images/honneur.jpg, images/IMG_0251.jpg"
+                 alt="Les dossiers de la coloc">
+            <figcaption><b>Les dossiers</b><span>Sans commentaire.</span></figcaption>
+          </figure>
+
+          <figure class="memory" data-album="copains">
+            <img class="memory-photo"
+                 src="images/plage.jpg"
+                 data-photos="images/plage.jpg, images/bus.jpg, images/P1110028.jpg, images/IMG_1897.jpg, images/IMG_5531.jpg"
+                 alt="Les copains de la coloc">
+            <figcaption><b>Les copains</b><span>Ce qui se passe avec la team</span></figcaption>
+          </figure>
+        </div>
       </div>
     </section>
 
@@ -199,6 +236,7 @@
     <button type="button" class="lb-nav lb-next" id="lb-next" aria-label="Photo suivante">&#10095;</button>
   </div>
 
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="script.js"></script>
 </body>
 </html>

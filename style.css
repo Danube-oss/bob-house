@@ -1721,3 +1721,123 @@ h1 span {
 .lb-nav.hidden {
   display: none;
 }
+
+/* =========================================================
+   VERROUILLAGE & UPLOAD GALERIE SOUVENIRS
+   ========================================================= */
+.hidden {
+  display: none !important;
+}
+
+.lock-box {
+  max-width: 440px;
+  margin: 0 auto;
+  background: rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(8px);
+  border: 2px solid rgba(255, 255, 255, 0.25);
+  border-radius: 22px;
+  padding: 32px 26px;
+  text-align: center;
+  box-shadow: 0 15px 35px rgba(0, 45, 58, 0.35);
+}
+
+.lock-icon {
+  font-size: 2.8rem;
+  margin-bottom: 8px;
+}
+
+.lock-box h3 {
+  font-size: 1.6rem;
+  margin: 0 0 8px;
+  color: var(--yellow);
+}
+
+.lock-box p {
+  font-size: 0.92rem;
+  color: #e0f7f5;
+  margin: 0 0 20px;
+}
+
+.lock-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.lock-form input {
+  padding: 13px 16px;
+  border-radius: 999px;
+  border: 2px solid rgba(255, 255, 255, 0.4);
+  background: rgba(255, 255, 255, 0.95);
+  color: var(--ink);
+  font: 700 0.95rem 'Nunito', sans-serif;
+  text-align: center;
+  outline: none;
+}
+
+.lock-form input:focus {
+  border-color: var(--yellow);
+}
+
+.lock-error {
+  color: #ffb4ab !important;
+  font-weight: 800;
+  margin-top: 12px !important;
+  min-height: 20px;
+}
+
+.upload-bar {
+  max-width: 1050px;
+  margin: 0 auto 14px;
+  padding: 14px 18px;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1.5px solid rgba(255, 255, 255, 0.25);
+  border-radius: 18px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.upload-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.upload-form select,
+.file-btn,
+.lock-action-btn {
+  padding: 10px 14px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(255, 255, 255, 0.45);
+  background: rgba(7, 86, 111, 0.85);
+  color: #ffffff;
+  font: 800 0.85rem 'Nunito', sans-serif;
+  cursor: pointer;
+}
+
+.file-btn:hover,
+.lock-action-btn:hover {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.file-name {
+  font-size: 0.82rem;
+  color: #d5fffa;
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.upload-status {
+  text-align: center;
+  font-weight: 800;
+  font-size: 0.88rem;
+  color: var(--yellow);
+  min-height: 22px;
+  margin: 0 0 18px;
+}
