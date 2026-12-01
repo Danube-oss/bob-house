@@ -987,59 +987,255 @@ function renderSudoku() {
 /* =========================================================
    3. BINARY 8x8 SOLVABLE PAR DÉDUCTION (GRILLES DISTINCTES)
    ========================================================= */
-const BINARY_PUZZLES = [
-  {
-    sol: [
-      '01011010',
-      '10100101',
-      '11001010',
-      '00110101',
-      '01010110',
-      '10101001',
-      '01100110',
-      '10011001'
-    ],
-    mask: [
-      '.1..1.1.',
-      '1..0.1..',
-      '.10..0.0',
-      '0.1..10.',
-      '.1.10.1.',
-      '1...1..1',
-      '01..01..',
-      '.00.1..1'
-    ]
-  },
-  {
-    sol: [
-      '10110010',
-      '01001101',
-      '11010100',
-      '00101011',
-      '10011010',
-      '01100101',
-      '00110110',
-      '11001001'
-    ],
-    mask: [
-      '1.1.0..0',
-      '.1.0.10.',
-      '11..0.0.',
-      '0..01..1',
-      '.00.1.1.',
-      '.11..1.1',
-      '0..1.11.',
-      '11.0..01'
-    ]
+/* =========================================================
+   3. BINARY 8x8 QUOTIDIEN (MOINS D'INDICES + SOLUTION UNIQUE)
+   ========================================================= */
+function isValidBinaryGrid(grid) {
+  for (let r = 0; r < 8; r++) {
+    const line = grid[r].join('');
+    if (grid[r].filter(x => x === '0').length !== 4 || /000|111/.test(line)) return false;
   }
-];
+  for (let c = 0; c < 8; c++) {
+    const col = grid.map(row => row[c]);
+    const line = col.join('');
+    if (col.filter(x => x === '0').length !== 4 || /000|111/.test(line)) return false;
+  }
+  for (let a = 0; a < 8; a++) {
+    for (let b = a + 1; b < 8; b++) {
+      if (grid[a].join('') === grid[b].join('')) return false;
+      const ca = grid.map(row => row[a]).join('');
+      const cb = grid.map(row => row[b]).join('');
+      if (ca === cb) return false;
+    }
+  }
+  return true;
+}
+
+function countBinarySolutions(board, limit = 2) {
+  const grid = board.map(r => [...r]);
+
+  function canPlace(r, c, val) {
+    grid[r][c] = val;
+
+    // Vérification horizontale locale et compte
+    let r0 = 0, r1 = 0;
+    for (let j = 0; j < 8; j++) {
+      const v = grid[r][j];
+      if (v === '0') r0++;
+      else if (v === '1') r1++;
+      if (j >= 2 && v !== '.' && v === grid[r][j - 1] && v === grid[r][j - 2]) {
+        grid[r][c] = '.';
+        return false;
+      }
+    }
+    if (r0 > 4 || r1 > 4) { grid[r][c] = '.'; return false; }
+
+    // Vérification verticale locale et compte
+    let c0 = 0, c1 = 0;
+    for (let i = 0; i < 8; i++) {
+      const v = grid[i][c];
+      if (v === '0') c0++;
+      else if (v === '1') c1++;
+      if (i >= 2 && v !== '.' && v === grid[i - 1][c] && v === grid[i - 2][c]) {
+        grid[r][c] = '.';
+        return false;
+      }
+    }
+    if (c0 > 4 || c1 > 4) { grid[r][c] = '.'; return false; }
+
+    // Si la ligne r est complète, vérifier l'unicité face aux autres lignes complètes
+    if (r0 + r1 === 8) {
+      const rowStr = grid[r].join('');
+      for (let i = 0; i < 8; i++) {
+        if (i !== r && !grid[i].includes('.') && grid[i].join('') === rowStr) {
+          grid[r][c] = '.';
+          return false;
+        }
+      }
+    }
+
+    // Si la colonne c est complète, vérifier l'unicité face aux autres colonnes complètes
+    if (c0 + c1 === 8) {
+      const colStr = grid.map(row => row[c]).join('');
+      for (let j = 0; j < 8; j++) {
+        if (j !== c) {
+          const other = grid.map(row => row[j]);
+          if (!other.includes('.') && other.join('') === colStr) {
+            grid[r][c] = '.';
+            return false;
+          }
+        }
+      }
+    }
+
+    grid[r][c] = '.';
+    return true;
+  }
+
+  let solutions = 0;
+  function backtrack(pos) {
+    if (solutions >= limit) return;
+    while (pos < 64 && grid[Math.floor(pos / 8)][pos % 8] !== '.') pos++;
+    if (pos === 64) {
+      solutions++;
+      return;
+    }
+    const r = Math.floor(pos / 8);
+    const c = pos % 8;
+    for (const val of ['0', '1']) {
+      if (canPlace(r, c, val)) {
+        grid[r][c] = val;
+        backtrack(pos + 1);
+        grid[r][c] = '.';
+        if (solutions >= limit) return;
+      }
+    }
+  }
+
+  backtrack(0);
+  return solutions;
+}
+
+function generateFullBinaryGrid(rand) {
+  const grid = Array.from({ length: 8 }, () => Array(8).fill('.'));
+
+  function canPlace(r, c, val) {
+    grid[r][c] = val;
+    let r0 = 0, r1 = 0;
+    for (let j = 0; j < 8; j++) {
+      const v = grid[r][j];
+      if (v === '0') r0++;
+      else if (v === '1') r1++;
+      if (j >= 2 && v !== '.' && v === grid[r][j - 1] && v === grid[r][j - 2]) {
+        grid[r][c] = '.';
+        return false;
+      }
+    }
+    if (r0 > 4 || r1 > 4) { grid[r][c] = '.'; return false; }
+
+    let c0 = 0, c1 = 0;
+    for (let i = 0; i < 8; i++) {
+      const v = grid[i][c];
+      if (v === '0') c0++;
+      else if (v === '1') c1++;
+      if (i >= 2 && v !== '.' && v === grid[i - 1][c] && v === grid[i - 2][c]) {
+        grid[r][c] = '.';
+        return false;
+      }
+    }
+    if (c0 > 4 || c1 > 4) { grid[r][c] = '.'; return false; }
+
+    if (r0 + r1 === 8) {
+      const rowStr = grid[r].join('');
+      for (let i = 0; i < 8; i++) {
+        if (i !== r && !grid[i].includes('.') && grid[i].join('') === rowStr) {
+          grid[r][c] = '.';
+          return false;
+        }
+      }
+    }
+    if (c0 + c1 === 8) {
+      const colStr = grid.map(row => row[c]).join('');
+      for (let j = 0; j < 8; j++) {
+        if (j !== c) {
+          const other = grid.map(row => row[j]);
+          if (!other.includes('.') && other.join('') === colStr) {
+            grid[r][c] = '.';
+            return false;
+          }
+        }
+      }
+    }
+
+    grid[r][c] = '.';
+    return true;
+  }
+
+  function fill(pos) {
+    if (pos === 64) return true;
+    const r = Math.floor(pos / 8);
+    const c = pos % 8;
+    const choices = rand() < 0.5 ? ['0', '1'] : ['1', '0'];
+    for (const val of choices) {
+      if (canPlace(r, c, val)) {
+        grid[r][c] = val;
+        if (fill(pos + 1)) return true;
+        grid[r][c] = '.';
+      }
+    }
+    return false;
+  }
+
+  fill(0);
+  return grid;
+}
+
+function getDailyBinary(variant) {
+  for (let attempt = 0; attempt < 25; attempt++) {
+    const rand = mulberry32(variant + 7777 + attempt * 131);
+    const sol = generateFullBinaryGrid(rand);
+    const mask = sol.map(r => [...r]);
+
+    const rowCount = Array(8).fill(8);
+    const colCount = Array(8).fill(8);
+
+    const coords = [];
+    for (let r = 0; r < 8; r++) {
+      for (let c = 0; c < 8; c++) coords.push([r, c]);
+    }
+    for (let i = coords.length - 1; i > 0; i--) {
+      const j = Math.floor(rand() * (i + 1));
+      [coords[i], coords[j]] = [coords[j], coords[i]];
+    }
+
+    // Passe 1 : priorité aux lignes/colonnes ayant encore plus de 3 chiffres
+    coords.sort((a, b) => (rowCount[b[0]] + colCount[b[1]]) - (rowCount[a[0]] + colCount[a[1]]));
+
+    for (let pass = 0; pass < 2; pass++) {
+      for (const [r, c] of coords) {
+        if (mask[r][c] === '.') continue;
+        // Garder au moins 1 indice par ligne/colonne pour éviter les lignes vides
+        if (rowCount[r] <= 1 || colCount[c] <= 1) continue;
+
+        const backup = mask[r][c];
+        mask[r][c] = '.';
+        if (countBinarySolutions(mask, 2) === 1) {
+          rowCount[r]--;
+          colCount[c]--;
+        } else {
+          mask[r][c] = backup;
+        }
+      }
+    }
+
+    // Vérification façon journal : aucune ligne ni colonne n'a plus de 3 chiffres au départ
+    const maxRow = Math.max(...rowCount);
+    const maxCol = Math.max(...colCount);
+    if (maxRow <= 3 && maxCol <= 3) {
+      return { sol, mask };
+    }
+  }
+
+  // Fallback propre garanti équilibré
+  const rand = mulberry32(variant + 9999);
+  const sol = generateFullBinaryGrid(rand);
+  const mask = sol.map(r => [...r]);
+  for (let r = 0; r < 8; r++) {
+    for (let c = 0; c < 8; c++) {
+      const backup = mask[r][c];
+      mask[r][c] = '.';
+      if (countBinarySolutions(mask, 2) !== 1) mask[r][c] = backup;
+    }
+  }
+  return { sol, mask };
+}
 
 function renderBinary() {
-  const puzzle = BINARY_PUZZLES[seed % BINARY_PUZZLES.length];
+  const puzzle = getDailyBinary(seed);
   const wrap = document.createElement('div');
   wrap.className = 'binary-board';
   state.inputs = [];
-  state.solution = puzzle.sol.map(row => row.split('').map(Number));
+  state.solution = puzzle.sol;
 
   for (let r = 0; r < 8; r++) {
     for (let c = 0; c < 8; c++) {
@@ -1055,9 +1251,11 @@ function renderBinary() {
       } else {
         el.textContent = '';
         el.addEventListener('click', () => {
-          el.textContent = el.textContent === '' ? '0' : el.textContent === '0' ? '1' : '';
-          el.classList.toggle('val-zero', el.textContent === '0');
-          el.classList.toggle('val-one', el.textContent === '1');
+          const cur = el.textContent.trim();
+          const next = cur === '' ? '0' : cur === '0' ? '1' : '';
+          el.textContent = next;
+          el.classList.toggle('val-zero', next === '0');
+          el.classList.toggle('val-one', next === '1');
         });
       }
       state.inputs.push(el);
@@ -1066,7 +1264,6 @@ function renderBinary() {
   }
   content.appendChild(wrap);
 }
-
 /* =========================================================
    4. MOTS FLÉCHÉS 10x10 (CROISEMENTS 100 % COHÉRENTS)
    ========================================================= */
@@ -2511,30 +2708,55 @@ function verify() {
     );
   }
 
-  if (active === 'binary') {
-    const vals = state.inputs.map(x => x.textContent);
+if (active === 'binary') {
+    const vals = state.inputs.map(x => x.textContent.trim());
     if (vals.includes('')) {
       setFeedback('Complète toutes les cases avec 0 ou 1 avant de vérifier !');
       return;
     }
     const grid = Array.from({ length: 8 }, (_, r) => vals.slice(r * 8, r * 8 + 8));
-    let ok = true;
+
     for (let r = 0; r < 8; r++) {
       const line = grid[r].join('');
-      if (grid[r].filter(x => x === '0').length !== 4 || /000|111/.test(line)) ok = false;
-    }
-    for (let c = 0; c < 8; c++) {
-      const col = grid.map(row => row[c]), line = col.join('');
-      if (col.filter(x => x === '0').length !== 4 || /000|111/.test(line)) ok = false;
-    }
-    for (let a = 0; a < 8; a++) {
-      for (let b = a + 1; b < 8; b++) {
-        if (grid[a].join('') === grid[b].join('')) ok = false;
-        const ca = grid.map(row => row[a]).join(''), cb = grid.map(row => row[b]).join('');
-        if (ca === cb) ok = false;
+      if (grid[r].filter(x => x === '0').length !== 4) {
+        setFeedback(`Ligne ${r + 1} : il faut exactement quatre 0 et quatre 1.`);
+        return;
+      }
+      if (/000|111/.test(line)) {
+        setFeedback(`Ligne ${r + 1} : pas de triple (000 ou 111) autorisé.`);
+        return;
       }
     }
-    setFeedback(ok ? 'Grille binaire validée ! Cerveau de méduse, mais en mieux 🏆' : 'Pas encore : vérifie les 4 zéros/uns, les triples et les lignes/colonnes identiques.');
+
+    for (let c = 0; c < 8; c++) {
+      const col = grid.map(row => row[c]);
+      const line = col.join('');
+      if (col.filter(x => x === '0').length !== 4) {
+        setFeedback(`Colonne ${c + 1} : il faut exactement quatre 0 et quatre 1.`);
+        return;
+      }
+      if (/000|111/.test(line)) {
+        setFeedback(`Colonne ${c + 1} : pas de triple (000 ou 111) autorisé.`);
+        return;
+      }
+    }
+
+    for (let a = 0; a < 8; a++) {
+      for (let b = a + 1; b < 8; b++) {
+        if (grid[a].join('') === grid[b].join('')) {
+          setFeedback(`Les lignes ${a + 1} et ${b + 1} sont identiques !`);
+          return;
+        }
+        const ca = grid.map(row => row[a]).join('');
+        const cb = grid.map(row => row[b]).join('');
+        if (ca === cb) {
+          setFeedback(`Les colonnes ${a + 1} et ${b + 1} sont identiques !`);
+          return;
+        }
+      }
+    }
+
+    setFeedback('Grille binaire validée ! Cerveau de méduse, mais en mieux 🏆');
   }
 
   if (active === 'mots') {
