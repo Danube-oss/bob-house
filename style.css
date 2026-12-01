@@ -1841,3 +1841,24 @@ h1 span {
   min-height: 22px;
   margin: 0 0 18px;
 }
+
+.lb-delete {
+  margin-top: 10px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(255, 142, 131, 0.6);
+  background: rgba(185, 28, 28, 0.85);
+  color: #ffffff;
+  font: 800 0.85rem 'Nunito', sans-serif;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.lb-delete:hover {
+  background: #ef4444;
+}
+
+.lb-delete:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}

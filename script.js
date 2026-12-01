@@ -2200,10 +2200,11 @@ document.querySelectorAll('.game-tab').forEach(btn => btn.addEventListener('clic
 if (check) check.addEventListener('click', verify);
 if (reset) reset.addEventListener('click', render);
 render();
-
 /* =========================================================
    VISIONNEUSE PHOTO (LIGHTBOX) POUR COLOCS & SOUVENIRS
    ========================================================= */
+window.cloudPhotoPaths = new Map();
+
 (function initLightbox() {
   const lb = document.getElementById('lightbox');
   const lbImg = document.getElementById('lb-img');
@@ -2211,32 +2212,41 @@ render();
   const lbClose = document.getElementById('lb-close');
   const lbPrev = document.getElementById('lb-prev');
   const lbNext = document.getElementById('lb-next');
+  const lbDelete = document.getElementById('lb-delete');
 
   if (!lb || !lbImg) return;
 
   let currentAlbum = [];
   let currentIndex = 0;
   let currentTitle = '';
+  let currentTriggerImg = null;
 
   function updateLightboxView() {
-    lbImg.src = currentAlbum[currentIndex];
+    const currentUrl = currentAlbum[currentIndex];
+    lbImg.src = currentUrl;
     lbImg.alt = currentTitle;
     const counter = currentAlbum.length > 1 ? ` (${currentIndex + 1} / ${currentAlbum.length})` : '';
     lbCaption.textContent = `${currentTitle}${counter}`;
 
-    // Masque les flèches s'il n'y a qu'une seule photo dans l'album
     const single = currentAlbum.length <= 1;
     lbPrev.classList.toggle('hidden', single);
     lbNext.classList.toggle('hidden', single);
+
+    // Affiche le bouton Supprimer uniquement si c'est une photo ajoutée sur Supabase
+    if (lbDelete) {
+      const isCloudPhoto = window.cloudPhotoPaths.has(currentUrl);
+      lbDelete.classList.toggle('hidden', !isCloudPhoto);
+    }
   }
 
-  function openLightbox(photos, startIndex, title) {
+  function openLightbox(photos, startIndex, title, triggerImg) {
     currentAlbum = photos;
     currentIndex = startIndex;
     currentTitle = title;
+    currentTriggerImg = triggerImg;
     updateLightboxView();
     lb.classList.remove('hidden');
-    document.body.style.overflow = 'hidden'; // Empêche le défilement de la page derrière
+    document.body.style.overflow = 'hidden';
   }
 
   function closeLightbox() {
@@ -2250,7 +2260,6 @@ render();
     updateLightboxView();
   }
 
-  // Attache le clic sur toutes les photos de colocataires et de souvenirs
   document.querySelectorAll('.portrait-photo, .memory-photo').forEach(img => {
     img.addEventListener('click', () => {
       const rawList = img.dataset.photos;
@@ -2263,20 +2272,55 @@ render();
         || img.alt
         || 'Souvenir Bob House';
 
-      openLightbox(photos, 0, title);
+      openLightbox(photos, 0, title, img);
     });
+  });
+
+  // Action de suppression d'une photo cloud
+  lbDelete?.addEventListener('click', async () => {
+    const currentUrl = currentAlbum[currentIndex];
+    const storagePath = window.cloudPhotoPaths.get(currentUrl);
+    if (!storagePath || !window.deleteCloudPhoto) return;
+
+    if (!confirm('Supprimer définitivement cette photo de l’album ?')) return;
+
+    lbDelete.disabled = true;
+    lbDelete.textContent = 'Suppression...';
+
+    const ok = await window.deleteCloudPhoto(storagePath);
+
+    lbDelete.disabled = false;
+    lbDelete.textContent = '🗑️ Supprimer cette photo';
+
+    if (!ok) {
+      alert('Erreur lors de la suppression (vérifie la permission DELETE sur Supabase).');
+      return;
+    }
+
+    // Retire la photo de la galerie en cours et met à jour l'album
+    window.cloudPhotoPaths.delete(currentUrl);
+    currentAlbum.splice(currentIndex, 1);
+
+    if (currentTriggerImg) {
+      currentTriggerImg.dataset.photos = currentAlbum.join(', ');
+    }
+
+    if (currentAlbum.length === 0) {
+      closeLightbox();
+    } else {
+      currentIndex = currentIndex % currentAlbum.length;
+      updateLightboxView();
+    }
   });
 
   lbClose.addEventListener('click', closeLightbox);
   lbPrev.addEventListener('click', () => stepLightbox(-1));
   lbNext.addEventListener('click', () => stepLightbox(1));
 
-  // Fermeture en cliquant sur le fond sombre autour de l'image
   lb.addEventListener('click', (e) => {
     if (e.target === lb) closeLightbox();
   });
 
-  // Navigation clavier (Échap pour fermer, flèches gauche/droite pour défiler)
   document.addEventListener('keydown', (e) => {
     if (lb.classList.contains('hidden')) return;
     if (e.key === 'Escape') closeLightbox();
@@ -2289,13 +2333,18 @@ render();
    GALERIE PRIVÉE & UPLOAD SUPABASE
    ========================================================= */
 (function initPrivateGallery() {
-  // 1. TES VALEURS SUPABASE :
   const SUPABASE_URL = 'https://pigluqwmsdvmjnhkxfss.supabase.co';
   const SUPABASE_ANON_KEY = 'sb_publishable_-dlK2vH7HrHsQLHoJ2mnUw_ANWjpLsQ';
   const COLOC_EMAIL = 'coloc@bobhouse.fr';
 
   if (!window.supabase || SUPABASE_URL.includes('TON-PROJET')) return;
   const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+  // Fonction globale appelée par la Lightbox pour supprimer un fichier du bucket
+  window.deleteCloudPhoto = async (storagePath) => {
+    const { error } = await sb.storage.from('souvenirs').remove([storagePath]);
+    return !error;
+  };
 
   const lockBox = document.getElementById('souvenirs-lock');
   const unlockedBox = document.getElementById('souvenirs-unlocked');
@@ -2311,12 +2360,10 @@ render();
   const uploadStatus = document.getElementById('upload-status');
   const uploadBtn = document.getElementById('upload-btn');
 
-  // Affiche le nom du fichier choisi
   photoInput?.addEventListener('change', () => {
     fileNameSpan.textContent = photoInput.files[0] ? photoInput.files[0].name : 'Aucun fichier';
   });
 
-  // Compresse l'image côté navigateur avant envoi (max 1400px, qualité 82%)
   function compressImage(file) {
     return new Promise((resolve) => {
       const img = new Image();
@@ -2345,36 +2392,48 @@ render();
     });
   }
 
-  // Charge les photos Supabase et les ajoute aux data-photos de chaque album
   async function loadCloudPhotos() {
+    window.cloudPhotoPaths.clear();
     const figures = document.querySelectorAll('.memory[data-album]');
+
     for (const fig of figures) {
       const album = fig.dataset.album;
       const img = fig.querySelector('.memory-photo');
       if (!img) continue;
 
-      // Conserve tes photos locales d'origine
       if (!img.dataset.basePhotos) {
         img.dataset.basePhotos = img.dataset.photos || img.getAttribute('src');
       }
+
+      const baseList = img.dataset.basePhotos.split(',').map(s => s.trim()).filter(Boolean);
 
       const { data: files, error } = await sb.storage.from('souvenirs').list(album, {
         limit: 100,
         sortBy: { column: 'created_at', order: 'desc' }
       });
 
-      if (error || !files) continue;
+      if (error || !files) {
+        img.dataset.photos = baseList.join(', ');
+        continue;
+      }
 
       const validFiles = files.filter(f => f.name && !f.name.startsWith('.'));
-      if (validFiles.length === 0) continue;
+      if (validFiles.length === 0) {
+        img.dataset.photos = baseList.join(', ');
+        continue;
+      }
 
-      // Génère des URLs signées valables 2 heures pour chaque photo privée
       const paths = validFiles.map(f => `${album}/${f.name}`);
       const { data: signed } = await sb.storage.from('souvenirs').createSignedUrls(paths, 7200);
 
       if (signed) {
-        const cloudUrls = signed.map(item => item.signedUrl).filter(Boolean);
-        const baseList = img.dataset.basePhotos.split(',').map(s => s.trim()).filter(Boolean);
+        const cloudUrls = [];
+        signed.forEach((item, idx) => {
+          if (item.signedUrl) {
+            cloudUrls.push(item.signedUrl);
+            window.cloudPhotoPaths.set(item.signedUrl, paths[idx]);
+          }
+        });
         img.dataset.photos = [...cloudUrls, ...baseList].join(', ');
       }
     }
@@ -2386,12 +2445,10 @@ render();
     if (isUnlocked) loadCloudPhotos();
   }
 
-  // Vérifie si l'utilisateur est déjà connecté au chargement de la page
   sb.auth.getSession().then(({ data: { session } }) => {
     setUnlocked(Boolean(session));
   });
 
-  // Soumission du mot de passe
   unlockForm?.addEventListener('submit', async (e) => {
     e.preventDefault();
     lockError.textContent = 'Vérification...';
@@ -2409,13 +2466,11 @@ render();
     }
   });
 
-  // Verrouillage manuel
   lockBtn?.addEventListener('click', async () => {
     await sb.auth.signOut();
     setUnlocked(false);
   });
 
-  // Envoi d'une nouvelle photo
   uploadForm?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const file = photoInput.files[0];
