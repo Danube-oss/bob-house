@@ -2680,38 +2680,90 @@ function handleP4Move(col) {
     setFeedback(`Au tour du Joueur ${state.p4Turn} (${state.p4Turn === 1 ? '🔴' : '🟡'}) !`);
   }
 }
-
 /* =========================================================
-   7. TIME'S UP DE LA COLOC
+   7. TIME'S UP DE LA COLOC (2 ÉQUIPES + 3 MANCHES + 30/50/70/100 MOTS)
    ========================================================= */
 const TIMES_UP_WORDS = [
-  'BOB L’ÉPONGE', 'PATRICK ÉTOILE', 'CARLOS TENTACULE', 'CAPRI-SUN', 'PEPE CHICKEN',
-  'LA BOB HOUSE', 'BIKINI BOTTOM', 'ANANA SOUS L’EAU', 'MARÉE HAUTE', 'COUP DE SOLEIL',
-  'SOIRÉE DÉGUISÉE', 'VAISSELLE EN RETARD', 'FRIGO MYSTÈRE', 'APÉRO DE COLOC', 'SIESTE AU SOLEIL',
-  'PHARE BRETON', 'CRÊPE BEURRE SALÉ', 'GOÉLAND RIEUR', 'PETIT-DÉJEUNER', 'BROSSE À DENTS',
-  'CLÉ PERDUE', 'MACHINE À LAVER', 'PLAYLIST DOUTEUSE', 'FOU RIRE NERVEUX', 'RÉVEIL MATINAL',
-  'PLAGE DE GALETS', 'SURFEUR DU DIMANCHE', 'CHÂTEAU DE SABLE', 'BULLE DE SAVON', 'PANCARTE EN BOIS',
-  'TOURNOI DE FLÉCHETTES', 'KARAOKE IMPROVISÉ', 'PIZZA BRÛLÉE', 'CAFÉ SERRÉ', 'COUVERTURE POLAIRE',
-  'BATAILLE D’OREILLERS', 'SESSION RÉVISIONS', 'DIMANCHE GUEULE DE BOIS', 'CHASSE AUX MÉDUSES', 'GRANDE MARÉE'
+  // Personnages, figures & pop culture (1 mot)
+  'ASTÉRIX', 'OBÉLIX', 'PIKACHU', 'BATMAN', 'SPIDERMAN', 'ZORRO', 'TARZAN', 'DRACULA',
+  'PINOCCHIO', 'CENDRILLON', 'SHREK', 'GANDALF', 'VOLDEMORT', 'YODA', 'MARIO', 'CLÉOPÂTRE',
+  'NAPOLÉON', 'MOZART', 'EINSTEIN', 'PICASSO', 'BEYONCÉ', 'ZIDANE', 'MBAPPÉ', 'SHAKIRA',
+
+  // Animaux
+  'CAMÉLÉON', 'PIEUVRE', 'FLAMANT', 'PINGOUIN', 'KANGOUROU', 'CROCODILE', 'HÉRISSON', 'HIBOU',
+  'CHAMEAU', 'DAUPHIN', 'REQUIN', 'MÉDUSE', 'HOMARD', 'GOÉLAND', 'PANDA', 'KOALA',
+  'AUTRUCHE', 'SCORPION', 'MOUTON', 'ÉCUREUIL', 'CHAUVE-SOURIS', 'HIPPOPOTAME', 'MOUSTIQUE', 'ESCARGOT',
+
+  // Objets du quotidien & insolites
+  'PARAPLUIE', 'BOUSSOLE', 'ASPIRATEUR', 'GRILLE-PAIN', 'CASSEROLE', 'TIRE-BOUCHON', 'HAMAC', 'JUMELLE',
+  'TÉLESCOPE', 'MENOTTES', 'PERCEUSE', 'TONDEUSE', 'BROUETTE', 'EXTINCTEUR', 'SABLIER', 'MÉTRONOME',
+  'STÉTHOSCOPE', 'MICROPHONE', 'GUITARE', 'ACCORDÉON', 'TROMPETTE', 'BATTERIE', 'CHANDELLE',
+  'BOUGIE', 'BRIQUET', 'ALLUMETTE', 'CISEAUX', 'AGRAFEUSE', 'TROMBONE', 'ÉPONGE', 'PASSOIRE',
+
+  // Métiers & personnages types
+  'POMPIER', 'ASTRONAUTE', 'CHIRURGIEN', 'DENTISTE', 'BOULANGER', 'MAGICIAN', 'PIRATE', 'COWBOY',
+  'NINJA', 'SAMOURAÏ', 'CHEVALIER', 'VAMPIRE', 'FANTÔME', 'SORCIÈRE', 'CLOWN', 'FUNAMBULE',
+  'DETECTIVE', 'ARBITRE', 'PLOMBIER', 'ARCHITECTE', 'JARDINIER', 'PHOTOGRAPHE', 'CAPITAINE', 'MAÎTRE-NAGEUR',
+
+  // Nourriture & boissons
+  'CROISSANT', 'RACLETTE', 'FONDUE', 'CAMEMBERT', 'SPAGHETTI', 'ARTICHAUT', 'ANANAS', 'PASTÈQUE',
+  'PIMENT', 'CORNICHON', 'CHANTILLY', 'GUACAMOLE', 'SUSHI', 'BRETZEL', 'CHAMPAGNE', 'EXPRESSO',
+
+  // Sports, loisirs & actions
+  'MARATHON', 'ESCRIME', 'SURF', 'BOWLING', 'PÉTANQUE', 'KARAOKE', 'SIESTE', 'HOQUET',
+  'CAUCHEMAR', 'SOMNAMBULE', 'VERTIGE', 'FRISSON', 'CHATOUILLE', 'ÉTERNUEMENT', 'BAILLEMENT', 'GRIMACE',
+
+  // Lieux & nature
+  'VOLCAN', 'AVALANCHE', 'ICEBERG', 'CACTUS', 'IGLOO', 'PYRAMIDE', 'LABYRINTHE', 'PHARE',
+  'TOURBILLON', 'ARC-EN-CIEL', 'ÉCLIPSE', 'TSUNAMI', 'OASIS', 'GEYSER', 'CAVERNE', 'FALAISE'
 ];
 
-function renderTimesUp() {
-  const rand = mulberry32(seed + 1337);
-  const deck = [...TIMES_UP_WORDS];
-  for (let i = deck.length - 1; i > 0; i--) {
-    const j = Math.floor(rand() * (i + 1));
-    [deck[i], deck[j]] = [deck[j], deck[i]];
-  }
+const UNIQUE_TIMES_UP_WORDS = [...new Set(TIMES_UP_WORDS)];
 
+const TIMES_UP_ROUNDS = [
+  {
+    num: 1,
+    title: 'Manche 1 — Description libre',
+    rule: 'Parle librement pour faire deviner le mot (sans le dire ni utiliser sa racine). Tu peux passer !',
+    canPass: true
+  },
+  {
+    num: 2,
+    title: 'Manche 2 — Un seul mot',
+    rule: 'Tu n’as le droit de prononcer qu’UN SEUL MOT pour faire deviner. Tu peux passer si besoin !',
+    canPass: true
+  },
+  {
+    num: 3,
+    title: 'Manche 3 — Mime',
+    rule: 'Interdiction de parler ou de faire des bruits ! Mime uniquement. Tu peux passer si besoin !',
+    canPass: true
+  }
+];
+
+function shuffleArray(arr) {
+  const copy = [...arr];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+function renderTimesUp() {
   const duration = state.tuDuration || 45;
+  const deckSize = state.tuDeckSize || 30;
+  const gameWords = shuffleArray(UNIQUE_TIMES_UP_WORDS).slice(0, deckSize);
+
   state.tu = {
-    deck,
-    index: 0,
-    score: 0,
-    skipped: 0,
+    gameWords,
+    remaining: shuffleArray(gameWords),
+    roundIndex: 0,           // 0, 1, 2
+    currentTeam: 0,          // 0 = Équipe 1, 1 = Équipe 2
+    teamScores: [0, 0],      // Score total de l'Équipe 1 et de l'Équipe 2
     timeLeft: duration,
     running: false,
-    round: 1
+    gameFinished: false
   };
 
   const wrap = document.createElement('div');
@@ -2719,14 +2771,17 @@ function renderTimesUp() {
 
   const topBar = document.createElement('div');
   topBar.className = 'tu-top-bar';
+  topBar.style.flexWrap = 'wrap';
+  topBar.style.gap = '10px';
 
+  // Durée du chrono
   const durGroup = document.createElement('div');
   durGroup.className = 'diff-bar';
   [30, 45, 60].forEach(sec => {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'diff-btn' + (duration === sec ? ' active' : '');
-    btn.textContent = `${sec}s`;
+    btn.textContent = `⏱️ ${sec}s`;
     btn.addEventListener('click', () => {
       if (state.tuDuration !== sec) {
         state.tuDuration = sec;
@@ -2736,22 +2791,43 @@ function renderTimesUp() {
     durGroup.appendChild(btn);
   });
 
+  // Nombre de mots (30 / 50 / 70 / 100)
+  const countGroup = document.createElement('div');
+  countGroup.className = 'diff-bar';
+  [30, 50, 70, 100].forEach(cnt => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'diff-btn' + (deckSize === cnt ? ' active' : '');
+    btn.textContent = `🃏 ${cnt} mots`;
+    btn.addEventListener('click', () => {
+      if (state.tuDeckSize !== cnt) {
+        state.tuDeckSize = cnt;
+        render();
+      }
+    });
+    countGroup.appendChild(btn);
+  });
+
+  // Indicateurs : Manche, Équipe active, Temps, Mots restants, Scores des 2 équipes
   const statsEl = document.createElement('div');
   statsEl.className = 'tu-stats';
   statsEl.innerHTML = `
+    <span class="tu-pill">🎯 <strong id="tu-round-badge">Manche 1/3</strong></span>
+    <span class="tu-pill">👥 Tour : <strong id="tu-team-turn">Équipe 1</strong></span>
     <span class="tu-pill">⏱️ <strong id="tu-time">${duration}s</strong></span>
-    <span class="tu-pill">✅ Score : <strong id="tu-score">0</strong></span>
-    <span class="tu-pill">⏭ Passés : <strong id="tu-skip">0</strong></span>
+    <span class="tu-pill">🃏 Restants : <strong id="tu-left">${deckSize}/${deckSize}</strong></span>
+    <span class="tu-pill">🔵 Éq. 1 : <strong id="tu-score-1">0</strong></span>
+    <span class="tu-pill">🟡 Éq. 2 : <strong id="tu-score-2">0</strong></span>
   `;
 
-  topBar.append(durGroup, statsEl);
+  topBar.append(durGroup, countGroup, statsEl);
 
   const cardEl = document.createElement('div');
   cardEl.className = 'tu-card';
   cardEl.innerHTML = `
-    <div class="tu-card-label">MOT À FAIRE DEVINER</div>
-    <div class="tu-word" id="tu-word">PRÊT ?</div>
-    <div class="tu-hint" id="tu-hint">Décris le mot sans le dire ni utiliser sa racine !</div>
+    <div class="tu-card-label" id="tu-round-title">${TIMES_UP_ROUNDS[0].title}</div>
+    <div class="tu-word" id="tu-word">ÉQUIPE 1 — PRÊTE ?</div>
+    <div class="tu-hint" id="tu-hint">${TIMES_UP_ROUNDS[0].rule}</div>
   `;
 
   const btnsEl = document.createElement('div');
@@ -2761,7 +2837,7 @@ function renderTimesUp() {
   startBtn.type = 'button';
   startBtn.className = 'button button-primary';
   startBtn.id = 'tu-start-btn';
-  startBtn.textContent = '▶ Lancer le chrono';
+  startBtn.textContent = '▶ Lancer (Équipe 1)';
 
   const foundBtn = document.createElement('button');
   foundBtn.type = 'button';
@@ -2781,36 +2857,112 @@ function renderTimesUp() {
   wrap.append(topBar, cardEl, btnsEl);
   content.appendChild(wrap);
 
-  function showCurrentWord() {
-    const tu = state.tu;
-    const wordEl = document.getElementById('tu-word');
-    const scoreEl = document.getElementById('tu-score');
-    const skipEl = document.getElementById('tu-skip');
-    if (scoreEl) scoreEl.textContent = String(tu.score);
-    if (skipEl) skipEl.textContent = String(tu.skipped);
-
-    if (!tu.running && tu.timeLeft === duration && tu.score === 0 && tu.skipped === 0) {
-      wordEl.textContent = 'APPUYE SUR LANCER';
-      return;
-    }
-    if (tu.index >= tu.deck.length) {
-      // Mélanger à nouveau si le paquet est épuisé
-      tu.index = 0;
-    }
-    wordEl.textContent = tu.deck[tu.index];
+  function getTeamLabel(teamIdx) {
+    return teamIdx === 0 ? 'Équipe 1 (🔵)' : 'Équipe 2 (🟡)';
   }
 
-  function startRound() {
+  function stopTimer() {
+    if (state.tuTimer) {
+      clearInterval(state.tuTimer);
+      state.tuTimer = null;
+    }
+    state.tu.running = false;
+  }
+
+  function updateUI() {
     const tu = state.tu;
-    clearInterval(state.tuTimer);
+    const roundInfo = TIMES_UP_ROUNDS[tu.roundIndex] || TIMES_UP_ROUNDS[2];
+
+    const roundBadge = document.getElementById('tu-round-badge');
+    const teamTurnEl = document.getElementById('tu-team-turn');
+    const roundTitleEl = document.getElementById('tu-round-title');
+    const hintEl = document.getElementById('tu-hint');
+    const wordEl = document.getElementById('tu-word');
+    const score1El = document.getElementById('tu-score-1');
+    const score2El = document.getElementById('tu-score-2');
+    const leftEl = document.getElementById('tu-left');
+    const timeEl = document.getElementById('tu-time');
+
+    if (roundBadge) roundBadge.textContent = `Manche ${tu.roundIndex + 1}/3`;
+    if (teamTurnEl) teamTurnEl.textContent = getTeamLabel(tu.currentTeam);
+    if (roundTitleEl) roundTitleEl.textContent = tu.gameFinished ? 'PARTIE TERMINÉE 🏆' : roundInfo.title;
+    if (score1El) score1El.textContent = String(tu.teamScores[0]);
+    if (score2El) score2El.textContent = String(tu.teamScores[1]);
+    if (leftEl) leftEl.textContent = `${tu.remaining.length}/${tu.gameWords.length}`;
+    if (timeEl) timeEl.textContent = `${tu.timeLeft}s`;
+
+    if (tu.gameFinished) {
+      const [s1, s2] = tu.teamScores;
+      const winnerText = s1 > s2
+        ? 'VICTOIRE ÉQUIPE 1 (🔵) !'
+        : s2 > s1
+          ? 'VICTOIRE ÉQUIPE 2 (🟡) !'
+          : 'ÉGALITÉ PARFAITE !';
+      wordEl.textContent = winnerText;
+      hintEl.textContent = `Score final — Équipe 1 : ${s1} pt(s) • Équipe 2 : ${s2} pt(s)`;
+      startBtn.textContent = '🔄 Nouvelle partie';
+      startBtn.disabled = false;
+      foundBtn.disabled = true;
+      passBtn.disabled = true;
+      return;
+    }
+
+    hintEl.textContent = roundInfo.rule;
+
+    if (tu.running) {
+      wordEl.textContent = tu.remaining[0] || '';
+      startBtn.disabled = true;
+      foundBtn.disabled = false;
+      passBtn.disabled = !roundInfo.canPass || tu.remaining.length <= 1;
+      passBtn.style.opacity = roundInfo.canPass ? '1' : '0.45';
+    } else {
+      foundBtn.disabled = true;
+      passBtn.disabled = true;
+      startBtn.disabled = false;
+      startBtn.textContent = `▶ Lancer (${getTeamLabel(tu.currentTeam)})`;
+    }
+  }
+
+  function handleEndOfRoundDeck() {
+    const tu = state.tu;
+    stopTimer();
+
+    // On passe la main à l'autre équipe pour la suite
+    tu.currentTeam = tu.currentTeam === 0 ? 1 : 0;
+
+    if (tu.roundIndex < 2) {
+      tu.roundIndex++;
+      tu.remaining = shuffleArray(tu.gameWords);
+      tu.timeLeft = duration;
+      const nextRound = TIMES_UP_ROUNDS[tu.roundIndex];
+      document.getElementById('tu-word').textContent = `${getTeamLabel(tu.currentTeam)} — ${nextRound.title.toUpperCase()}`;
+      setFeedback(`Plus de mots ! Fin de la manche. ${getTeamLabel(tu.currentTeam)} commence la ${nextRound.title}.`);
+      updateUI();
+    } else {
+      tu.gameFinished = true;
+      const [s1, s2] = tu.teamScores;
+      const msg = s1 > s2
+        ? `Victoire de l'Équipe 1 (${s1} à ${s2}) 🏆`
+        : s2 > s1
+          ? `Victoire de l'Équipe 2 (${s2} à ${s1}) 🏆`
+          : `Égalité (${s1} partout) 🤝`;
+      setFeedback(`Les 3 manches sont terminées ! ${msg}`);
+      updateUI();
+    }
+  }
+
+  function startTurn() {
+    const tu = state.tu;
+    if (tu.gameFinished) {
+      render();
+      return;
+    }
+
+    stopTimer();
     tu.running = true;
     tu.timeLeft = duration;
-    startBtn.textContent = '↻ Nouvelle manche';
-    foundBtn.disabled = false;
-    passBtn.disabled = false;
-    document.getElementById('tu-time').textContent = `${tu.timeLeft}s`;
-    showCurrentWord();
-    setFeedback('C’est parti ! Fais deviner un max de mots avant le bip !');
+    updateUI();
+    setFeedback(`C'est au tour de ${getTeamLabel(tu.currentTeam)} — ${TIMES_UP_ROUNDS[tu.roundIndex].title} !`);
 
     state.tuTimer = setInterval(() => {
       tu.timeLeft--;
@@ -2818,42 +2970,47 @@ function renderTimesUp() {
       if (timeEl) timeEl.textContent = `${tu.timeLeft}s`;
 
       if (tu.timeLeft <= 0) {
-        clearInterval(state.tuTimer);
-        state.tuTimer = null;
-        tu.running = false;
-        foundBtn.disabled = true;
-        passBtn.disabled = true;
-        document.getElementById('tu-word').textContent = 'TEMPS ÉCOULÉ !';
-        setFeedback(`Manche terminée ! Score : ${tu.score} mot(s) trouvé(s) 🏆`);
+        stopTimer();
+        // Temps écoulé : on passe automatiquement à l'autre équipe
+        tu.currentTeam = tu.currentTeam === 0 ? 1 : 0;
+        tu.timeLeft = duration;
+        document.getElementById('tu-word').textContent = `TEMPS ÉCOULÉ ! AU TOUR DE ${getTeamLabel(tu.currentTeam).toUpperCase()}`;
+        setFeedback(`Temps écoulé ! C'est maintenant à ${getTeamLabel(tu.currentTeam)} (${tu.remaining.length} mot(s) restant(s)).`);
+        updateUI();
       }
     }, 1000);
   }
 
-  startBtn.addEventListener('click', () => {
-    state.tu.score = 0;
-    state.tu.skipped = 0;
-    startRound();
-  });
+  startBtn.addEventListener('click', startTurn);
 
   foundBtn.addEventListener('click', () => {
     const tu = state.tu;
-    if (!tu.running) return;
-    tu.score++;
-    tu.index++;
-    showCurrentWord();
-    setFeedback(`Bien joué ! ${tu.score} trouvé(s) — ${tu.timeLeft}s restantes.`);
+    if (!tu.running || tu.remaining.length === 0) return;
+
+    tu.remaining.shift();
+    tu.teamScores[tu.currentTeam]++;
+
+    if (tu.remaining.length === 0) {
+      handleEndOfRoundDeck();
+    } else {
+      updateUI();
+      setFeedback(`+1 pour ${getTeamLabel(tu.currentTeam)} ! Plus que ${tu.remaining.length} mot(s) (${tu.timeLeft}s).`);
+    }
   });
 
   passBtn.addEventListener('click', () => {
     const tu = state.tu;
-    if (!tu.running) return;
-    tu.skipped++;
-    tu.index++;
-    showCurrentWord();
-    setFeedback('Mot passé ! Au suivant.');
-  });
-}
+    const roundInfo = TIMES_UP_ROUNDS[tu.roundIndex];
+    if (!tu.running || !roundInfo.canPass || tu.remaining.length <= 1) return;
 
+    const skippedWord = tu.remaining.shift();
+    tu.remaining.push(skippedWord);
+    updateUI();
+    setFeedback('Mot passé ! Il reviendra plus tard dans la manche.');
+  });
+
+  updateUI();
+}
 /* =========================================================
    UTILITAIRE NAVIGATION + VÉRIFICATION GLOBALE
    ========================================================= */
