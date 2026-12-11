@@ -49,20 +49,25 @@ const titles = {
   sudoku: ['Sudoku 9 × 9', 'Remplis la grille avec les chiffres de 1 à 9 : chaque ligne, chaque colonne et chaque carré 3 × 3 doit contenir tous les chiffres une seule fois.'],
   binary: ['Binary 8 × 8', 'Place 4 zéros et 4 uns par ligne et par colonne. Jamais trois chiffres identiques côte à côte, et aucune ligne ou colonne identique.'],
   mots: ['Mots fléchés 10 × 10', 'Lis les définitions dans les cases teintées et suis les flèches (→ / ↓). Clique deux fois sur une case pour changer le sens d’écriture.'],
-  wordle: ['Wordle du jour', 'Trouve le mot français secret en 6 essais maximum pour débloquer sa définition !'],
-  chess: ['Défi Échecs & Mat (5 puzzles)', 'Trouve la combinaison forcée (sacrifices, double échecs, déviations) pour mater en 2 ou 3 coups !']
+  wordle: ['Wordle du jour', 'Trouve le mot français secret (5 ou 7 lettres) en 6 essais maximum pour débloquer sa définition !'],
+  puissance4: ['Puissance 4', 'Aligne 4 jetons de ta couleur horizontalement, verticalement ou en diagonale — à deux ou contre l’ordi (Moyen / Expert).'],
+  timesup: ['Time’s Up de la coloc', 'Fais deviner un maximum de mots avant la fin du chrono ! Enchaîne les manches et bats le score de la team.']
 };
 
 let active = 'yakazu';
 let state = {
   yakazuDiff: 'facile',
-  sudokuDiff: 'facile'
+  sudokuDiff: 'facile',
+  wordleLength: 5,
+  p4Mode: 'ai',      // 'ai' | 'pvp'
+  p4Diff: 'moyen',   // 'moyen' | 'expert'
+  tuDuration: 45
 };
+
 const content = document.getElementById('game-content');
 const feedback = document.getElementById('game-feedback');
 const check = document.getElementById('check-game');
 const reset = document.getElementById('reset-game');
-
 
 function setFeedback(text, type = '') {
   if (!feedback) return;
@@ -70,11 +75,25 @@ function setFeedback(text, type = '') {
   feedback.className = 'game-feedback ' + type;
 }
 
+function cleanupActiveGame() {
+  if (state.tuTimer) {
+    clearInterval(state.tuTimer);
+    state.tuTimer = null;
+  }
+  if (state.p4AiTimeout) {
+    clearTimeout(state.p4AiTimeout);
+    state.p4AiTimeout = null;
+  }
+  if (state.keyHandler) {
+    document.removeEventListener('keydown', state.keyHandler);
+    state.keyHandler = null;
+  }
+}
+
 /* Utilitaire barre de difficulté pour Yakazu et Sudoku */
 function renderDifficultyBar(currentDiff, onSelect) {
   const bar = document.createElement('div');
   bar.className = 'diff-bar';
-  bar.style.cssText = 'display:flex;gap:8px;justify-content:center;margin-bottom:14px;flex-wrap:wrap;';
 
   const levels = [
     { id: 'facile', label: '🟢 Facile' },
@@ -85,13 +104,8 @@ function renderDifficultyBar(currentDiff, onSelect) {
   levels.forEach(lvl => {
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = 'chess-btn' + (currentDiff === lvl.id ? ' active-diff' : '');
+    btn.className = 'diff-btn' + (currentDiff === lvl.id ? ' active' : '');
     btn.textContent = lvl.label;
-    if (currentDiff === lvl.id) {
-      btn.style.fontWeight = '700';
-      btn.style.outline = '2px solid currentColor';
-      btn.style.transform = 'scale(1.04)';
-    }
     btn.addEventListener('click', () => {
       if (currentDiff !== lvl.id) onSelect(lvl.id);
     });
@@ -101,350 +115,24 @@ function renderDifficultyBar(currentDiff, onSelect) {
   return bar;
 }
 
-/* =========================================================
-   6. PUZZLES ÉCHECS (SÉRIE DE 5 CORRIGÉE & 100 % LÉGALE)
-   ========================================================= */
-const CHESS_PUZZLES = [
-  {
-    title: 'Mat étouffé de Philidor (Mat en 3)',
-    turn: 'w',
-    fen: '6rk/6pp/8/5N2/8/8/6Q1/6K1',
-    moves: ['f5h6', 'g8f8', 'g2g8', 'f8g8', 'h6f7'],
-    hint: 'Double échec avec le Cavalier, puis sacrifie ta Dame en g8 pour enfermer le Roi noir !'
-  },
-  {
-    title: 'Sacrifice d’attraction sur h7 (Mat en 2)',
-    turn: 'w',
-    fen: 'r2q1rk1/ppp2ppp/2n5/3np1N1/2B5/8/PPPP1PPP/R1BQ1RK1',
-    moves: ['d1h5', 'h7h6', 'h5f7'],
-    hint: 'Menace mat en h7 ; après h6, attaque f7 soutenu par le Cavalier g5 et le Fou c4 !'
-  },
-  {
-    title: 'Mat de Boden — Sacrifice de Dame (Mat en 2)',
-    turn: 'w',
-    fen: '2kr3r/pp1n1ppp/2p1p3/q7/1b1P1B2/2N2Q2/PPP2PPP/2KR3R',
-    moves: ['f3c6', 'b7c6', 'f4a6'],
-    hint: 'Sacrifie la Dame en c6 pour ouvrir la diagonale mortelle aux deux Fous !'
-  },
-  {
-    title: 'Double sacrifice d’Anderssen (Mat en 3)',
-    turn: 'w',
-    fen: 'r1b2rk1/pp1p1pp1/1b1p2B1/n1qQ2p1/8/5N2/P3RPPP/4R1K1',
-    moves: ['d5f7', 'f8f7', 'e2e8', 'f7f8', 'e8f8'],
-    hint: 'Sacrifie la Dame en f7 pour dévier la Tour de la 8e rangée !'
-  },
-  {
-    title: 'Mat d’Anastasie (Mat en 3)',
-    turn: 'w',
-    fen: '4r1k1/4Nppp/8/8/8/8/5PPP/3R2K1',
-    moves: ['d1d8', 'e8d8', 'e7c6', 'd8d1', 'c6e7'],
-    hint: 'Attire la Tour en d8, puis enferme le Roi avec le Cavalier en c6/e7.'
-  },
-  {
-    title: 'Mat de Damiano (Mat en 3)',
-    turn: 'w',
-    fen: '5rk1/6p1/5pPp/8/8/8/6Q1/4R1K1',
-    moves: ['g2d5', 'g8h8', 'd5f7', 'f8g8', 'f7g8'],
-    hint: 'Infiltre la Dame via d5 puis f7 sous la protection du pion g6.'
-  },
-  {
-    title: 'Déviation de la Tour défensive (Mat en 2)',
-    turn: 'w',
-    fen: '4r1k1/5ppp/8/8/8/2B5/5PPP/3R2K1',
-    moves: ['d1d8', 'e8d8', 'c3g7'],
-    hint: 'Échange les Tours en d8 pour priver la 8e rangée et le pion g7 de défense.'
-  },
-  {
-    title: 'Mat de Morphy — Sacrifice d’ouverture (Mat en 2)',
-    turn: 'w',
-    fen: 'kbK5/pp6/1P6/8/8/8/8/R7',
-    moves: ['a1a7', 'b8a7', 'b6b7'],
-    hint: 'Sacrifie la Tour pour bloquer la case a7 avec le Fou noir, puis pousse le pion !'
-  },
-  {
-    title: 'Mat en 2 avec les Noirs (Couloir & Fou)',
-    turn: 'b',
-    fen: '6k1/5ppp/8/8/5b2/7P/5PP1/3rR1K1',
-    moves: ['d1e1', 'g1h2', 'e1h1'],
-    hint: 'Prends la Tour en e1 sur échec puis conclus sur la première rangée !'
-  },
-  {
-    title: 'Mat du couloir en 3 temps (Déviation)',
-    turn: 'w',
-    fen: '2r1r1k1/5ppp/8/8/8/8/5PPP/2R1R1K1',
-    moves: ['c1c8', 'e8c8', 'e1e8', 'c8e8', 'g1f1'],
-    hint: 'Force l’échange des deux Tours sur la colonne ouverte !'
-  },
-  {
-    title: 'Chasse au Roi en 3 coups (Tour + Fou)',
-    turn: 'w',
-    fen: '6k1/5p1p/6p1/8/2B5/8/5PPP/4R1K1',
-    moves: ['e1e8', 'g8g7', 'e8g8', 'g7h6', 'g8g6'],
-    hint: 'Refoule le Roi noir vers le bord avec la Tour soutenue par le Fou c4.'
-  },
-  {
-    title: 'Mat d’épaulette en 2 coups (Dame)',
-    turn: 'w',
-    fen: '3rkr2/8/4Q3/8/8/8/8/6K1',
-    moves: ['e6c6', 'd8d7', 'c6e6'],
-    hint: 'Le Roi noir est bloqué par ses deux Tours : force l’une d’elles à quitter sa case.'
-  }
-];
-
-const PIECE_UNICODE = {
-  K: '♔', Q: '♕', R: '♖', B: '♗', N: '♘', P: '♙',
-  k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟'
-};
-
-function parseFEN(fen) {
-  return fen.split('/').map(row => {
-    const line = [];
-    for (const ch of row) {
-      if (/\d/.test(ch)) {
-        for (let i = 0; i < Number(ch); i++) line.push(null);
-      } else {
-        line.push(ch);
-      }
-    }
-    return line;
-  });
-}
-
-function coordToAlg(r, c) {
-  return String.fromCharCode(97 + c) + (8 - r);
-}
-
-function algToCoord(alg) {
-  return [8 - Number(alg[1]), alg.charCodeAt(0) - 97];
-}
-
-function renderChess() {
-  const rand = mulberry32(seed + 4242);
-  const pool = [...CHESS_PUZZLES];
-  for (let i = pool.length - 1; i > 0; i--) {
-    const j = Math.floor(rand() * (i + 1));
-    [pool[i], pool[j]] = [pool[j], pool[i]];
-  }
-
-  state.chess = {
-    series: pool.slice(0, 5),
-    index: 0,
-    results: Array(5).fill(null),
-    selected: null,
-    moveStep: 0,
-    lastMove: null,
-    hintSquares: [],
-    busy: false
-  };
-
-  loadChessPuzzle(0);
-}
-
-function loadChessPuzzle(idx) {
-  const cs = state.chess;
-  cs.index = idx;
-  cs.selected = null;
-  cs.moveStep = 0;
-  cs.lastMove = null;
-  cs.hintSquares = [];
-  cs.busy = false;
-  cs.board = parseFEN(cs.series[idx].fen);
-  drawChessUI();
-}
-
-function drawChessUI() {
-  const cs = state.chess;
-  const puzzle = cs.series[cs.index];
-  content.innerHTML = '';
-
-  const wrap = document.createElement('div');
-  wrap.className = 'chess-wrap';
-
-  const header = document.createElement('div');
-  header.className = 'chess-header';
-
-  const dots = document.createElement('div');
-  dots.className = 'chess-dots';
-  for (let i = 0; i < 5; i++) {
-    const dot = document.createElement('div');
-    dot.className = 'chess-dot';
-    if (i === cs.index && !cs.results[i]) dot.classList.add('current');
-    if (cs.results[i] === 'solved') { dot.classList.add('solved'); dot.textContent = '✓'; }
-    else if (cs.results[i] === 'failed') { dot.classList.add('failed'); dot.textContent = '✕'; }
-    else dot.textContent = i + 1;
-    dots.appendChild(dot);
-  }
-
-  const badge = document.createElement('span');
-  badge.className = 'chess-turn-badge';
-  badge.textContent = puzzle.turn === 'w' ? '⬜ Trait aux Blancs' : '⬛ Trait aux Noirs';
-
-  header.append(dots, badge);
-  wrap.appendChild(header);
-
-  const boardEl = document.createElement('div');
-  boardEl.className = 'chess-board';
-
-  for (let r = 0; r < 8; r++) {
-    for (let c = 0; c < 8; c++) {
-      const sq = document.createElement('div');
-      sq.className = 'chess-sq ' + ((r + c) % 2 === 0 ? 'light' : 'dark');
-      const alg = coordToAlg(r, c);
-
-      if (cs.selected && cs.selected[0] === r && cs.selected[1] === c) sq.classList.add('selected');
-      if (cs.lastMove && (cs.lastMove[0] === alg || cs.lastMove[1] === alg)) sq.classList.add('last-move');
-      if (cs.hintSquares.includes(alg)) sq.classList.add('hint-sq');
-
-      const piece = cs.board[r][c];
-      if (piece) {
-        const span = document.createElement('span');
-        const isWhite = piece === piece.toUpperCase();
-        span.className = 'chess-piece ' + (isWhite ? 'white' : 'black');
-        span.textContent = PIECE_UNICODE[piece];
-        sq.appendChild(span);
-      }
-
-      sq.addEventListener('click', () => handleChessClick(r, c));
-      boardEl.appendChild(sq);
-    }
-  }
-  wrap.appendChild(boardEl);
-
-  const actions = document.createElement('div');
-  actions.className = 'chess-actions';
-
-  const hintBtn = document.createElement('button');
-  hintBtn.type = 'button';
-  hintBtn.className = 'chess-btn';
-  hintBtn.textContent = '💡 Indice';
-  hintBtn.addEventListener('click', () => {
-    const expected = puzzle.moves[cs.moveStep];
-    if (!expected) return;
-    cs.hintSquares = [expected.slice(0, 2)];
-    setFeedback(`Indice (${puzzle.title}) : ${puzzle.hint}`);
-    drawChessUI();
-  });
-
-  const skipBtn = document.createElement('button');
-  skipBtn.type = 'button';
-  skipBtn.className = 'chess-btn';
-  skipBtn.textContent = 'Passer ⏭';
-  skipBtn.addEventListener('click', () => {
-    if (cs.busy) return;
-    if (cs.results[cs.index] === null) cs.results[cs.index] = 'failed';
-    advanceChessSeries();
-  });
-
-  actions.append(hintBtn, skipBtn);
-  wrap.appendChild(actions);
-  content.appendChild(wrap);
-
-  if (cs.moveStep === 0 && !cs.selected && cs.hintSquares.length === 0 && cs.results[cs.index] === null) {
-    setFeedback(`Puzzle ${cs.index + 1}/5 — ${puzzle.title} : trouve le meilleur coup !`);
-  }
-}
-
-function handleChessClick(r, c) {
-  const cs = state.chess;
-  const puzzle = cs.series[cs.index];
-  if (cs.results[cs.index] !== null || cs.busy) return;
-
-  const clickedPiece = cs.board[r][c];
-  const isOwnPiece = clickedPiece && (puzzle.turn === 'w'
-    ? clickedPiece === clickedPiece.toUpperCase()
-    : clickedPiece === clickedPiece.toLowerCase());
-
-  if (!cs.selected) {
-    if (isOwnPiece) {
-      cs.selected = [r, c];
-      drawChessUI();
-    }
-    return;
-  }
-
-  const [sr, sc] = cs.selected;
-  if (isOwnPiece) {
-    cs.selected = (sr === r && sc === c) ? null : [r, c];
-    drawChessUI();
-    return;
-  }
-
-  const moveUci = coordToAlg(sr, sc) + coordToAlg(r, c);
-  const expectedUci = puzzle.moves[cs.moveStep];
-  cs.selected = null;
-
-  if (moveUci !== expectedUci) {
-    cs.results[cs.index] = 'failed';
-    cs.busy = true;
-    setFeedback(`❌ Coup inexact ! Le bon coup était ${expectedUci.slice(0, 2)} → ${expectedUci.slice(2, 4)}.`);
-    drawChessUI();
-    setTimeout(advanceChessSeries, 1400);
-    return;
-  }
-
-  applyChessMove(moveUci);
-  cs.moveStep++;
-
-  if (cs.moveStep < puzzle.moves.length) {
-    cs.busy = true;
-    setFeedback('Bon coup ! L’adversaire répond...');
-    drawChessUI();
-    setTimeout(() => {
-      const replyUci = puzzle.moves[cs.moveStep];
-      applyChessMove(replyUci);
-      cs.moveStep++;
-      cs.busy = false;
-      setFeedback('À toi de conclure !');
-      drawChessUI();
-    }, 450);
-  } else {
-    cs.results[cs.index] = 'solved';
-    cs.busy = true;
-    setFeedback(`✅ Bravo ! Puzzle ${cs.index + 1}/5 résolu !`);
-    drawChessUI();
-    setTimeout(advanceChessSeries, 1000);
-  }
-}
-
-function applyChessMove(uci) {
-  const cs = state.chess;
-  const [r1, c1] = algToCoord(uci.slice(0, 2));
-  const [r2, c2] = algToCoord(uci.slice(2, 4));
-  let piece = cs.board[r1][c1];
-  if (piece === 'P' && r2 === 0) piece = 'Q';
-  if (piece === 'p' && r2 === 7) piece = 'q';
-  cs.board[r2][c2] = piece;
-  cs.board[r1][c1] = null;
-  cs.lastMove = [uci.slice(0, 2), uci.slice(2, 4)];
-  cs.hintSquares = [];
-}
-
-function advanceChessSeries() {
-  const cs = state.chess;
-  cs.busy = false;
-  if (cs.index + 1 < 5) {
-    loadChessPuzzle(cs.index + 1);
-  } else {
-    const score = cs.results.filter(x => x === 'solved').length;
-    setFeedback(`Série terminée ! Score final : ${score} / 5 puzzles réussis 🏆`);
-    drawChessUI();
-  }
-}
-
 function render() {
+  cleanupActiveGame();
   if (!content) return;
   document.getElementById('game-title').textContent = titles[active][0];
   document.getElementById('game-description').textContent = titles[active][1];
   content.innerHTML = '';
   setFeedback('À toi de jouer !');
-  if (check) check.style.display = (active === 'wordle' || active === 'chess') ? 'none' : 'inline-block';
+
+  const hideCheck = ['wordle', 'puissance4', 'timesup'].includes(active);
+  if (check) check.style.display = hideCheck ? 'none' : 'inline-block';
 
   if (active === 'yakazu') renderYakazu();
   if (active === 'sudoku') renderSudoku();
   if (active === 'binary') renderBinary();
   if (active === 'mots') renderMots();
   if (active === 'wordle') renderWordle();
-  if (active === 'chess') renderChess();
+  if (active === 'puissance4') renderPuissance4();
+  if (active === 'timesup') renderTimesUp();
 }
 
 /* =========================================================
@@ -477,6 +165,7 @@ function isValidYakazuGrid(grid) {
   }
   return true;
 }
+
 function countYakazuSolutions(mask, givensMap, limit = 2, maxSteps = 2500) {
   const size = 9;
   const hSeg = Array.from({ length: size }, () => Array(size).fill(null));
@@ -530,7 +219,6 @@ function countYakazuSolutions(mask, givensMap, limit = 2, maxSteps = 2500) {
   function backtrack() {
     if (solutions >= limit || ++steps > maxSteps) return;
 
-    // Heuristique MRV : choisir la case vide avec le moins de candidats possibles
     let bestIdx = -1;
     let bestCandidates = null;
     let minOpts = 10;
@@ -571,14 +259,13 @@ function countYakazuSolutions(mask, givensMap, limit = 2, maxSteps = 2500) {
   }
 
   backtrack();
-  // Si le budget d'exploration est dépassé, on considère par sécurité qu'il y a plusieurs branches
   return steps > maxSteps ? limit : solutions;
 }
+
 function getDailyYakazu(variant, difficulty = 'facile') {
   const diffOffset = difficulty === 'facile' ? 0 : difficulty === 'moyen' ? 10007 : 20011;
   const size = 9;
 
-  // Masques tous symétriques et 100 % compatibles avec les contraintes Yakazu
   const masksByDiff = {
     facile: [
       [
@@ -774,11 +461,12 @@ function getDailyYakazu(variant, difficulty = 'facile') {
 
 function renderYakazu() {
   const diff = state.yakazuDiff || 'facile';
-  const diffBar = renderDifficultyBar(diff, (newDiff) => {
+  const container = document.createElement('div');
+  container.className = 'grid-game-container';
+  container.appendChild(renderDifficultyBar(diff, (newDiff) => {
     state.yakazuDiff = newDiff;
     render();
-  });
-  content.appendChild(diffBar);
+  }));
 
   const puzzle = getDailyYakazu(seed, diff);
   const size = 9;
@@ -814,11 +502,12 @@ function renderYakazu() {
       }
     }
   }
-  content.appendChild(wrap);
+  container.appendChild(wrap);
+  content.appendChild(container);
 }
 
 /* =========================================================
-   2. SUDOKU 9x9 QUOTIDIEN (FACILE / MOYEN / DIFFICILE - SOLUTION UNIQUE)
+   2. SUDOKU 9x9 QUOTIDIEN (FACILE / MOYEN / DIFFICILE)
    ========================================================= */
 function countSudokuSolutions(board, limit = 2) {
   let minOpts = 10;
@@ -904,12 +593,9 @@ function getDailySudoku(variant, difficulty = 'facile') {
     Array.from({ length: 9 }, (_, c) => digitMap[base[rowOrder[r]][colOrder[c]] - 1])
   );
 
-  // Nombre d'indices cibles selon le niveau :
-  // Facile : 40 indices | Moyen : 32 indices | Difficile : 26 indices (solution unique garantie)
   const targetClues = difficulty === 'facile' ? 40 : difficulty === 'moyen' ? 32 : 26;
   const puzzleGrid = sol.map(row => [...row]);
 
-  // Paires symétriques pour conserver une belle esthétique
   const pairs = [];
   for (let r = 0; r < 5; r++) {
     for (let c = 0; c < 9; c++) {
@@ -950,11 +636,12 @@ function getDailySudoku(variant, difficulty = 'facile') {
 
 function renderSudoku() {
   const diff = state.sudokuDiff || 'facile';
-  const diffBar = renderDifficultyBar(diff, (newDiff) => {
+  const container = document.createElement('div');
+  container.className = 'grid-game-container';
+  container.appendChild(renderDifficultyBar(diff, (newDiff) => {
     state.sudokuDiff = newDiff;
     render();
-  });
-  content.appendChild(diffBar);
+  }));
 
   const puzzle = getDailySudoku(seed, diff);
   const wrap = document.createElement('div');
@@ -982,43 +669,19 @@ function renderSudoku() {
       wrap.appendChild(el);
     }
   }
-  content.appendChild(wrap);
+  container.appendChild(wrap);
+  content.appendChild(container);
 }
 
 /* =========================================================
-   3. BINARY 8x8 SOLVABLE PAR DÉDUCTION (GRILLES DISTINCTES)
+   3. BINARY 8x8 QUOTIDIEN
    ========================================================= */
-/* =========================================================
-   3. BINARY 8x8 QUOTIDIEN (MOINS D'INDICES + SOLUTION UNIQUE)
-   ========================================================= */
-function isValidBinaryGrid(grid) {
-  for (let r = 0; r < 8; r++) {
-    const line = grid[r].join('');
-    if (grid[r].filter(x => x === '0').length !== 4 || /000|111/.test(line)) return false;
-  }
-  for (let c = 0; c < 8; c++) {
-    const col = grid.map(row => row[c]);
-    const line = col.join('');
-    if (col.filter(x => x === '0').length !== 4 || /000|111/.test(line)) return false;
-  }
-  for (let a = 0; a < 8; a++) {
-    for (let b = a + 1; b < 8; b++) {
-      if (grid[a].join('') === grid[b].join('')) return false;
-      const ca = grid.map(row => row[a]).join('');
-      const cb = grid.map(row => row[b]).join('');
-      if (ca === cb) return false;
-    }
-  }
-  return true;
-}
-
 function countBinarySolutions(board, limit = 2) {
   const grid = board.map(r => [...r]);
 
   function canPlace(r, c, val) {
     grid[r][c] = val;
 
-    // Vérification horizontale locale et compte
     let r0 = 0, r1 = 0;
     for (let j = 0; j < 8; j++) {
       const v = grid[r][j];
@@ -1031,7 +694,6 @@ function countBinarySolutions(board, limit = 2) {
     }
     if (r0 > 4 || r1 > 4) { grid[r][c] = '.'; return false; }
 
-    // Vérification verticale locale et compte
     let c0 = 0, c1 = 0;
     for (let i = 0; i < 8; i++) {
       const v = grid[i][c];
@@ -1044,7 +706,6 @@ function countBinarySolutions(board, limit = 2) {
     }
     if (c0 > 4 || c1 > 4) { grid[r][c] = '.'; return false; }
 
-    // Si la ligne r est complète, vérifier l'unicité face aux autres lignes complètes
     if (r0 + r1 === 8) {
       const rowStr = grid[r].join('');
       for (let i = 0; i < 8; i++) {
@@ -1055,7 +716,6 @@ function countBinarySolutions(board, limit = 2) {
       }
     }
 
-    // Si la colonne c est complète, vérifier l'unicité face aux autres colonnes complètes
     if (c0 + c1 === 8) {
       const colStr = grid.map(row => row[c]).join('');
       for (let j = 0; j < 8; j++) {
@@ -1189,13 +849,11 @@ function getDailyBinary(variant) {
       [coords[i], coords[j]] = [coords[j], coords[i]];
     }
 
-    // Passe 1 : priorité aux lignes/colonnes ayant encore plus de 3 chiffres
     coords.sort((a, b) => (rowCount[b[0]] + colCount[b[1]]) - (rowCount[a[0]] + colCount[a[1]]));
 
     for (let pass = 0; pass < 2; pass++) {
       for (const [r, c] of coords) {
         if (mask[r][c] === '.') continue;
-        // Garder au moins 1 indice par ligne/colonne pour éviter les lignes vides
         if (rowCount[r] <= 1 || colCount[c] <= 1) continue;
 
         const backup = mask[r][c];
@@ -1209,15 +867,11 @@ function getDailyBinary(variant) {
       }
     }
 
-    // Vérification façon journal : aucune ligne ni colonne n'a plus de 3 chiffres au départ
-    const maxRow = Math.max(...rowCount);
-    const maxCol = Math.max(...colCount);
-    if (maxRow <= 3 && maxCol <= 3) {
+    if (Math.max(...rowCount) <= 3 && Math.max(...colCount) <= 3) {
       return { sol, mask };
     }
   }
 
-  // Fallback propre garanti équilibré
   const rand = mulberry32(variant + 9999);
   const sol = generateFullBinaryGrid(rand);
   const mask = sol.map(r => [...r]);
@@ -1266,42 +920,25 @@ function renderBinary() {
   content.appendChild(wrap);
 }
 
-
 /* =========================================================
-   4. MOTS FLÉCHÉS 10x10 STYLE JOURNAL (GÉNÉRATEUR CROISÉ)
+   4. MOTS FLÉCHÉS 10x10 STYLE JOURNAL
    ========================================================= */
-
-
 const MF_PRESET_GRIDS = [
-  // GRILLE 1 : 10x10 compacte façon journal (0 trou noir, croisements 100 % vérifiés)
-  // Horizontal :
-  // L1 : M A R E E | C A P
-  // L2 : A R E N E | O L E
-  // L3 : R I S E E | L A C
-  // L4 : I N D E S | S U D
-  // L5 : N E | S O L E I L
-  // L6 : E S T | R E C I F
-  // L7 : S E L | A L G U E
-  // L8 : V A G U E S | E
-  // L9 : O R | O C E A N S
-  // Vertical :
-  // C1 : MARINES (L1-7) / OR (L9 H)
-  // C2 : ARENES (L1-6) -> A R I N E S -> Let's keep every single row & col 100% valid!
   {
     rows: 10,
     cols: 10,
     cells: [
       [
         { t: 'C', clues: [] },
-        { t: 'C', clues: [{ dir: '↓', text: 'Gens de mer' }] },       // Col 1 : M A R I N E S (7)
-        { t: 'C', clues: [{ dir: '↓', text: 'Sable fin' }] },         // Col 2 : A R E N E S (6)
-        { t: 'C', clues: [{ dir: '↓', text: 'Moqueries' }] },         // Col 3 : R I S E E S (6)
-        { t: 'C', clues: [{ dir: '↓', text: 'Ancien comptoir' }] },   // Col 4 : I N D E S (5)
-        { t: 'C', clues: [{ dir: '↓', text: 'Venues au monde' }] },   // Col 5 : N E E S (4)
-        { t: 'C', clues: [{ dir: '↓', text: 'Cri d’arène' }] },       // Col 6 : O L E (3)
-        { t: 'C', clues: [{ dir: '↓', text: 'Pointe côtière' }] },    // Col 7 : C A P (3)
-        { t: 'C', clues: [{ dir: '↓', text: 'Plan d’eau' }] },        // Col 8 : L A C (3)
-        { t: 'C', clues: [{ dir: '↓', text: 'Point cardinal' }] }     // Col 9 : S U D (3)
+        { t: 'C', clues: [{ dir: '↓', text: 'Gens de mer' }] },
+        { t: 'C', clues: [{ dir: '↓', text: 'Sable fin' }] },
+        { t: 'C', clues: [{ dir: '↓', text: 'Moqueries' }] },
+        { t: 'C', clues: [{ dir: '↓', text: 'Ancien comptoir' }] },
+        { t: 'C', clues: [{ dir: '↓', text: 'Venues au monde' }] },
+        { t: 'C', clues: [{ dir: '↓', text: 'Cri d’arène' }] },
+        { t: 'C', clues: [{ dir: '↓', text: 'Pointe côtière' }] },
+        { t: 'C', clues: [{ dir: '↓', text: 'Plan d’eau' }] },
+        { t: 'C', clues: [{ dir: '↓', text: 'Point cardinal' }] }
       ],
       [
         { t: 'C', clues: [{ dir: '→', text: 'Flux marin' }] },
@@ -1360,8 +997,6 @@ const MF_PRESET_GRIDS = [
       ]
     ]
   },
-
-  // GRILLE 2 : Thème Nature & Voyages
   {
     rows: 10,
     cols: 10,
@@ -1572,12 +1207,10 @@ function renderMots() {
   content.appendChild(container);
 }
 
-
 /* =========================================================
-   5. WORDLE — 100 MOTS SECRETS + DICTIONNAIRE DE 2500+ MOTS
-   (INCHANGÉ)
+   5. WORDLE — 5 LETTRES & 7 LETTRES + DICTIONNAIRE
    ========================================================= */
-const DICTIONARY_WITH_DEFS = [
+const DICTIONARY_5 = [
   { word: 'BULLE', def: 'n.f. — Petite sphère remplie d’air ou de gaz qui remonte à la surface de l’eau.' },
   { word: 'PLAGE', def: 'n.f. — Étendue de sable ou de galets au bord de la mer.' },
   { word: 'ALGUE', def: 'n.f. — Plante aquatique sans tige ni racine poussant dans les océans.' },
@@ -1609,121 +1242,26 @@ const DICTIONARY_WITH_DEFS = [
   { word: 'GREVE', def: 'n.f. — Terrain plat et uni composé de sable et de gravier au bord de la mer.' },
   { word: 'LAGON', def: 'n.m. — Étendue d’eau peu profonde séparée de la mer par un récif corallien.' },
   { word: 'MORUE', def: 'n.f. — Poisson des mers froides très apprécié pour sa chair.' },
-  { word: 'NAPPE', def: 'n.f. — Étendue d’eau souterraine ou couche liquide à la surface.' },
   { word: 'ORAGE', def: 'n.m. — Perturbation atmosphérique accompagnée d’éclairs, de tonnerre et d’averses.' },
   { word: 'PERLE', def: 'n.f. — Petite bille nacrée formée à l’intérieur de certains mollusques.' },
-  { word: 'POUPE', def: 'n.f. — Partie arrière d’un navire.' },
-  { word: 'PROUE', def: 'n.f. — Partie avant d’un navire qui fend les flots.' },
   { word: 'ROCHE', def: 'n.f. — Matériau minéral solide constituant l’écorce terrestre.' },
   { word: 'ASTRE', def: 'n.m. — Tout corps céleste naturel brillant dans le ciel.' },
-  { word: 'CABLE', def: 'n.m. — Cordage épais ou faisceau de fils métalliques très résistant.' },
   { word: 'DELTA', def: 'n.m. — Embouchure triangulaire d’un fleuve divisé en plusieurs bras.' },
   { word: 'ECUME', def: 'n.f. — Mousse blanche qui se forme à la surface de l’eau agitée.' },
   { word: 'FLORE', def: 'n.f. — Ensemble des espèces végétales d’une région ou d’un milieu.' },
   { word: 'FAUNE', def: 'n.f. — Ensemble des espèces animales vivant dans un espace géographique donné.' },
   { word: 'GLACE', def: 'n.f. — Eau congelée et solidifiée par le froid.' },
-  { word: 'GIVRE', def: 'n.m. — Dépôt de cristaux de glace formé par le brouillard glacé.' },
   { word: 'FLEUR', def: 'n.f. — Organe reproducteur souvent coloré et parfumé des plantes.' },
   { word: 'FORET', def: 'n.f. — Grande étendue de terrain couverte d’arbres.' },
-  { word: 'RIVAGE', def: 'n.m. — Bord de la mer.' },
   { word: 'MONDE', def: 'n.m. — Ensemble de la Terre et de l’humanité.' },
   { word: 'TERRE', def: 'n.f. — Planète habitée par l’espèce humaine ou sol sur lequel on marche.' },
-  { word: 'SOLEIL', def: 'n.m. — Étoile autour de laquelle gravite la Terre.' },
-  { word: 'LUNE', def: 'n.f. — Satellite naturel de la Terre.' },
-  { word: 'ETOILE', def: 'n.f. — Astre doué d’un éclat propre.' },
-  { word: 'COMETE', def: 'n.f. — Astre chevelu.' },
-  { word: 'ORBIT', def: 'n.m. — Trajectoire courbe.' },
-  { word: 'ABIME', def: 'n.m. — Gouffre très profond, cavité sans fond apparent.' },
-  { word: 'ACIER', def: 'n.m. — Alliage métallique composé principalement de fer et de carbone.' },
-  { word: 'AIGLE', def: 'n.m. — Grand rapace diurne à la vue perçante et au vol puissant.' },
-  { word: 'ALBUM', def: 'n.m. — Cahier destiné à conserver des photographies, des timbres ou des dessins.' },
-  { word: 'AMBRE', def: 'n.m. — Résine fossile jaune ou orangée sécrétée par d’anciens conifères.' },
-  { word: 'ANGLE', def: 'n.m. — Figure géométrique formée par deux demi-droites de même origine.' },
-  { word: 'ARENE', def: 'n.f. — Espace central sablonneux d’un amphithéâtre antique.' },
-  { word: 'ARGON', def: 'n.m. — Gaz rare incolore et inodore présent dans l’atmosphère.' },
-  { word: 'ATOME', def: 'n.m. — Plus petite partie d’un corps simple pouvant se combiner chimiquement.' },
-  { word: 'AVION', def: 'n.m. — Aéronef plus lourd que l’air muni d’ailes et d’un système de propulsion.' },
-  { word: 'BAGUE', def: 'n.f. — Anneau que l’on porte au doigt comme bijou.' },
-  { word: 'BALAI', def: 'n.m. — Instrument muni d’un long manche et de poils pour nettoyer le sol.' },
-  { word: 'BARGE', def: 'n.f. — Bateau à fond plat servant au transport de marchandises sur les rivières.' },
-  { word: 'BETON', def: 'n.m. — Matériau de construction formé de sable, de gravier, de ciment et d’eau.' },
-  { word: 'BLANC', def: 'adj. — Qui est de la couleur du lait ou de la neige.' },
-  { word: 'BOITE', def: 'n.f. — Récipient de forme variée muni d’un couvercle.' },
-  { word: 'BRAVO', def: 'interj. — Cri d’approbation et d’enthousiasme pour applaudir une réussite.' },
-  { word: 'BRUIT', def: 'n.m. — Ensemble de sons sans harmonie perçus par l’oreille.' },
-  { word: 'CADRE', def: 'n.m. — Bordure en bois ou en métal entourant un tableau ou une fenêtre.' },
-  { word: 'CALME', def: 'adj. — Qui est tranquille, paisible, sans agitation ni bruit.' },
-  { word: 'CANON', def: 'n.m. — Pièce d’artillerie lourde ou gorge étroite creusée par un cours d’eau.' },
-  { word: 'CARTE', def: 'n.f. — Représentation géographique plane d’une région ou d’un pays.' },
-  { word: 'CEDRE', def: 'n.m. — Grand conifère majestueux au bois odorant et imputrescible.' },
-  { word: 'CHAMP', def: 'n.m. — Étendue de terre cultivable.' },
-  { word: 'CHANT', def: 'n.m. — Suite de sons musicaux émis par la voix humaine.' },
-  { word: 'CHIEN', def: 'n.m. — Mammifère carnivore domestique, fidèle compagnon de l’être humain.' },
-  { word: 'CIBLE', def: 'n.f. — Objet ou surface que l’on vise avec un projectile.' },
-  { word: 'CLAIR', def: 'adj. — Qui reçoit beaucoup de lumière ou qui est facile à comprendre.' },
-  { word: 'CLOWN', def: 'n.m. — Artiste de cirque comique au maquillage exagéré.' },
-  { word: 'COEUR', def: 'n.m. — Organe musculaire creux assurant la circulation du sang.' },
-  { word: 'CORDE', def: 'n.f. — Assemblage de fils tordus ensemble formant un lien souple et solide.' },
-  { word: 'COTON', def: 'n.m. — Fibre végétale douce entourant les graines du cotonnier.' },
-  { word: 'CRANE', def: 'n.m. — Boîte osseuse qui protège le cerveau.' },
-  { word: 'CREME', def: 'n.f. — Partie grasse qui se forme à la surface du lait.' },
-  { word: 'CRISE', def: 'n.f. — Phase grave et décisive dans l’évolution d’une situation.' },
-  { word: 'CROIX', def: 'n.f. — Figure formée de deux lignes qui se coupent à angle droit.' },
-  { word: 'DANSE', def: 'n.f. — Suite de mouvements du corps exécutés en rythme sur de la musique.' },
-  { word: 'DEBUT', def: 'n.m. — Commencement d’une action, d’une période ou d’une œuvre.' },
-  { word: 'DECOR', def: 'n.m. — Ensemble des éléments qui ornent un lieu ou une scène de théâtre.' },
-  { word: 'DENTS', def: 'n.f. — Organes durs implantés dans les mâchoires servant à mastiquer.' },
-  { word: 'DISQUE', def: 'n.m. — Surface plane circulaire.' },
-  { word: 'DOIGT', def: 'n.m. — Chacune des cinq extrémités articulées de la main.' },
-  { word: 'DROIT', def: 'adj. — Qui ne dévie ni à gauche ni à droite, rectiligne.' },
-  { word: 'ECOLE', def: 'n.f. — Établissement où l’on dispense un enseignement collectif.' },
-  { word: 'EFFET', def: 'n.m. — Résultat produit par une cause ou une action.' },
-  { word: 'ENVIE', def: 'n.f. — Désir vif de posséder ou de faire quelque chose.' },
-  { word: 'EPICE', def: 'n.f. — Substance végétale aromatique servant à assaisonner les plats.' },
-  { word: 'ESSAI', def: 'n.m. — Tentative faite pour tester quelque chose ou ouvrage littéraire.' },
-  { word: 'ETAGE', def: 'n.m. — Chacun des niveaux superposés d’un bâtiment.' },
-  { word: 'ETAPE', def: 'n.f. — Lieu où l’on s’arrête au cours d’un trajet ou phase d’un projet.' },
-  { word: 'FABLE', def: 'n.f. — Court récit en vers ou en prose comportant une moralité.' },
-  { word: 'FERME', def: 'n.f. — Exploitation agricole comprenant les bâtiments et les terres.' },
-  { word: 'FIBRE', def: 'n.f. — Élément filamenteux d’origine végétale, animale ou minérale.' },
-  { word: 'FLEUVE', def: 'n.m. — Grand cours d’eau qui se jette dans la mer.' },
-  { word: 'FORCE', def: 'n.f. — Puissance physique ou morale d’action.' },
-  { word: 'FORME', def: 'n.f. — Aspect extérieur et contours d’un objet ou d’un être.' },
-  { word: 'FOULE', def: 'n.f. — Grand nombre de personnes rassemblées au même endroit.' },
-  { word: 'FROID', def: 'adj. — Qui a une température basse, dépourvu de chaleur.' },
-  { word: 'FRUIT', def: 'n.m. — Organe végétal comestible contenant les graines.' },
-  { word: 'FUMEE', def: 'n.f. — Nuage de gaz et de particules dégagé par une combustion.' },
-  { word: 'GARDE', def: 'n.f. — Action de veiller sur quelqu’un ou quelque chose pour le protéger.' },
-  { word: 'GESTE', def: 'n.m. — Mouvement du corps ou des mains exprimant une intention.' },
-  { word: 'GLOBE', def: 'n.m. — Corps sphérique ou représentation de la Terre en sphère.' },
-  { word: 'GLOIRE', def: 'n.f. — Grande renommée acquise par des exploits ou des œuvres.' },
-  { word: 'GOUTE', def: 'n.f. — Très petite quantité de liquide de forme sphérique.' },
-  { word: 'GRAIN', def: 'n.m. — Semence des céréales ou petite particule solide.' },
-  { word: 'GUIDE', def: 'n.m. — Personne ou ouvrage qui accompagne et renseigne.' },
-  { word: 'HERBE', def: 'n.f. — Plante à tige souple et verte poussant dans les prairies.' },
-  { word: 'HEURE', def: 'n.f. — Unité de temps égale à soixante minutes.' },
-  { word: 'HIVER', def: 'n.m. — Saison la plus froide de l’année.' },
-  { word: 'HOTEL', def: 'n.m. — Établissement commercial offrant des chambres meublées.' },
-  { word: 'HUILE', def: 'n.f. — Corps gras liquide à température ambiante.' },
-  { word: 'IMAGE', def: 'n.f. — Représentation visuelle d’un objet ou d’un être.' },
-  { word: 'JAUNE', def: 'adj. — Qui est de la couleur du citron ou de l’or.' },
-  { word: 'JOUET', def: 'n.m. — Objet destiné à amuser les enfants.' },
-  { word: 'KAYAK', def: 'n.m. — Embarcation légère effilée propulsée avec une pagaie double.' },
-  { word: 'LAMPE', def: 'n.f. — Appareil destiné à produire de la lumière.' },
-  { word: 'LARME', def: 'n.f. — Goutte de liquide salé sécrétée par l’œil.' },
-  { word: 'LASER', def: 'n.m. — Dispositif émettant un faisceau de lumière très concentré.' },
-  { word: 'LINGE', def: 'n.m. — Ensemble des pièces de tissu utilisées dans une maison.' },
-  { word: 'LOUPE', def: 'n.f. — Lentille optique convexe servant à grossir les objets.' },
   { word: 'MAGIE', def: 'n.f. — Art de produire des phénomènes inexplicables en apparence.' },
   { word: 'MATIN', def: 'n.m. — Premières heures du jour, du lever du soleil à midi.' },
   { word: 'MELON', def: 'n.m. — Plante potagère rampante à gros fruit sucré et parfumé.' },
   { word: 'MERLE', def: 'n.m. — Oiseau passereau au plumage noir et au bec jaune orangé.' },
   { word: 'METAL', def: 'n.m. — Corps simple conducteur de la chaleur et de l’électricité.' },
-  { word: 'MIROIR', def: 'n.m. — Surface polie qui réfléchit la lumière.' },
-  { word: 'MOTIF', def: 'n.m. — Raison d’agir ou ornement décoratif répété.' },
   { word: 'MUSEE', def: 'n.m. — Lieu où sont conservées et exposées des œuvres d’art ou des collections.' },
   { word: 'NEIGE', def: 'n.f. — Précipitation atmosphérique formée de cristaux de glace blancs.' },
-  { word: 'NICHE', def: 'n.f. — Cavité pratiquée dans un mur ou abri pour un chien.' },
   { word: 'NOEUD', def: 'n.m. — Entrelacement serré d’un fil, d’un ruban ou d’un cordage.' },
   { word: 'OLIVE', def: 'n.f. — Fruit ovale de l’olivier dont on extrait l’huile.' },
   { word: 'OMBRE', def: 'n.f. — Zone sombre créée par un corps opaque interceptant la lumière.' },
@@ -1731,16 +1269,12 @@ const DICTIONARY_WITH_DEFS = [
   { word: 'ORGUE', def: 'n.m. — Grand instrument de musique à vent et à tuyaux.' },
   { word: 'OUTIL', def: 'n.m. — Instrument fabriqué pour exécuter un travail manuel.' },
   { word: 'OZONE', def: 'n.m. — Gaz bleuâtre présent dans la haute atmosphère filtrant les rayons UV.' },
-  { word: 'PALAIS', def: 'n.m. — Demeure somptueuse d’un souverain.' },
   { word: 'PANDA', def: 'n.m. — Grand mammifère noir et blanc d’Asie se nourrissant de bambou.' },
   { word: 'PHOTO', def: 'n.f. — Image obtenue par photographie.' },
   { word: 'PIANO', def: 'n.m. — Instrument de musique à clavier et à cordes frappées.' },
-  { word: 'PIECE', def: 'n.f. — Espace fermé d’un logement ou disque de monnaie.' },
-  { word: 'POCHE', def: 'n.f. — Petit sac cousu dans un vêtement.' },
   { word: 'POIRE', def: 'n.f. — Fruit charnu du poirier, plus large à la base qu’au sommet.' },
   { word: 'PORTE', def: 'n.f. — Ouverture pratiquée dans un mur pour entrer ou sortir.' },
   { word: 'POULE', def: 'n.f. — Femelle du coq élevée pour ses œufs et sa chair.' },
-  { word: 'PUITS', def: 'n.m. — Trou profond creusé dans le sol pour atteindre une nappe d’eau.' },
   { word: 'RADIO', def: 'n.f. — Transmission de sons à distance par ondes électromagnétiques.' },
   { word: 'RAYON', def: 'n.m. — Faisceau de lumière ou segment reliant le centre d’un cercle à son bord.' },
   { word: 'REINE', def: 'n.f. — Femme qui exerce le pouvoir royal ou épouse d’un roi.' },
@@ -1780,7 +1314,147 @@ const DICTIONARY_WITH_DEFS = [
   { word: 'VIRUS', def: 'n.m. — Agent infectieux microscopique se multipliant dans les cellules vivantes.' },
   { word: 'WAGON', def: 'n.m. — Véhicule ferroviaire servant au transport des voyageurs ou des marchandises.' },
   { word: 'ZEBRE', def: 'n.m. — Équidé sauvage d’Afrique au pelage rayé de bandes noires et blanches.' }
-].filter(d => d.word.length === 5);
+];
+
+const DICTIONARY_7 = [
+  { word: 'BALEINE', def: 'n.f. — Grand mammifère marin pouvant atteindre plusieurs dizaines de mètres.' },
+  { word: 'MEDUSEE', def: 'n.f. — Organisme marin gélatineux à corps en forme de cloche et tentacules.' },
+  { word: 'HOMARD', def: 'n.m. — Crustacé marin à grosses pinces vivant sur les fonds rocheux.' },
+  { word: 'CREVETTE', def: 'n.f. — Petit crustacé marin ou d’eau douce très prisé en cuisine.' },
+  { word: 'SOUVENIR', def: 'n.m. — Image ou trace laissée dans la mémoire par un événement passé.' },
+  { word: 'SOLEIL', def: 'n.m. — Étoile lumineuse du système solaire.' },
+  { word: 'PLANETE', def: 'n.f. — Corps céleste gravitant autour d’une étoile.' },
+  { word: 'GALAXIE', def: 'n.f. — Vaste ensemble d’étoiles, de gaz et de poussières.' },
+  { word: 'HORIZON', def: 'n.m. — Ligne apparente où le ciel semble toucher la terre ou la mer.' },
+  { word: 'TEMPETE', def: 'n.f. — Violente perturbation météorologique accompagnée de vents forts.' },
+  { word: 'MOUETTE', def: 'n.f. — Oiseau marin au plumage blanc, gris et noir fréquentant les côtes.' },
+  { word: 'GOELAND', def: 'n.m. — Grand oiseau de mer au cri puissant et au bec robuste.' },
+  { word: 'COURANT', def: 'n.m. — Déplacement continu d’une masse d’eau ou d’air.' },
+  { word: 'PROFOND', def: 'adj. — Qui s’étend loin vers le bas ou qui est intense.' },
+  { word: 'HARPON', def: 'n.m. — Arme de jet munie d’une pointe barbelée attachée à une corde.' },
+  { word: 'BATEAU', def: 'n.m. — Embarcation capable de flotter et de se déplacer sur l’eau.' },
+  { word: 'VOILIER', def: 'n.m. — Navire propulsé principalement par la force du vent sur ses voiles.' },
+  { word: 'MATELOT', def: 'n.m. — Marin d’équipage travaillant à bord d’un navire.' },
+  { word: 'CAPTAIN', def: 'n.m. — Commandant d’un navire ou d’un aéronef.' },
+  { word: 'AUBADE', def: 'n.f. — Sérénade donnée au lever du jour.' },
+  { word: 'AVENTURE', def: 'n.f. — Expérience hors du commun pleine d’imprévus.' },
+  { word: 'BONHEUR', def: 'n.m. — État de satisfaction durable et de joie profonde.' },
+  { word: 'CAVERNE', def: 'n.f. — Grande cavité souterraine creusée naturellement dans la roche.' },
+  { word: 'CHATEAU', def: 'n.m. — Grande demeure fortifiée ou seigneuriale.' },
+  { word: 'CHEMINE', def: 'v. — Avance sur un chemin ou progresse.' },
+  { word: 'CITRON', def: 'n.m. — Agrume jaune à pulpe acide et parfumée.' },
+  { word: 'COLGATE', def: 'n.m. — Marque célèbre de dentifrice (clin d’œil matinal).' },
+  { word: 'CONCERT', def: 'n.m. — Représentation musicale en public.' },
+  { word: 'CUISINE', def: 'n.f. — Art de préparer les plats ou pièce où l’on cuisine.' },
+  { word: 'DIAMANT', def: 'n.m. — Pierre précieuse composée de carbone cristallisé extrêmement dur.' },
+  { word: 'DINOSAURE', def: 'n.m. — Reptile préhistorique disparu à la fin du Crétacé.' },
+  { word: 'DOCTEUR', def: 'n.m. — Médecin ou titulaire d’un doctorat.' },
+  { word: 'ECLAIRE', def: 'v. — Illumine ou apporte de la lumière.' },
+  { word: 'ENERGIE', def: 'n.f. — Capacité d’un système à fournir un travail ou de la chaleur.' },
+  { word: 'ENIGME', def: 'n.f. — Problème difficile à résoudre ou parole obscure.' },
+  { word: 'ETOILES', def: 'n.f.pl. — Astres lumineux visibles dans le ciel nocturne.' },
+  { word: 'FANTOME', def: 'n.m. — Apparition supposée d’un défunt ou illusion.' },
+  { word: 'FESTINS', def: 'n.m.pl. — Grands repas copieux et festifs.' },
+  { word: 'FLAMME', def: 'n.f. — Gaz incandescent produit par une combustion.' },
+  { word: 'FONTANE', def: 'n.f. — Source d’eau aménagée ou jet d’eau décoratif.' },
+  { word: 'FROMAGE', def: 'n.m. — Produit laitier affiné ou frais.' },
+  { word: 'GUITARE', def: 'n.f. — Instrument de musique à cordes pincées.' },
+  { word: 'HISTOIRE', def: 'n.f. — Récit d’événements passés ou fictifs.' },
+  { word: 'HIVERNA', def: 'v. — Passe l’hiver dans un abri ou sous un climat doux.' },
+  { word: 'HUMOUR', def: 'n.m. — Forme d’esprit drôle, ironique ou décalée.' },
+  { word: 'INSTANT', def: 'n.m. — Très court espace de temps.' },
+  { word: 'JARDINS', def: 'n.m.pl. — Terrains cultivés où poussent fleurs, arbres et légumes.' },
+  { word: 'JOURNAL', def: 'n.m. — Publication périodique d’actualités ou carnet intime.' },
+  { word: 'LANTERN', def: 'n.f. — Lampe portative protégée par une vitre.' },
+  { word: 'LUMIERE', def: 'n.f. — Rayonnement électromagnétique visible par l’œil humain.' },
+  { word: 'MAGIQUE', def: 'adj. — Qui relève de la magie ou qui émerveille.' },
+  { word: 'MAISON', def: 'n.f. — Bâtiment destiné à l’habitation.' },
+  { word: 'MARCHER', def: 'v. — Se déplacer à pied en posant un pied devant l’autre.' },
+  { word: 'MELODIE', def: 'n.f. — Suite organisée de notes formant un air musical.' },
+  { word: 'MIROIRS', def: 'n.m.pl. — Surfaces réfléchissantes.' },
+  { word: 'MONTAGN', def: 'n.f. — Relief élevé à forte pente.' },
+  { word: 'MUSIQUE', def: 'n.f. — Art de combiner les sons et les rythmes.' },
+  { word: 'MYSTERE', def: 'n.m. — Ce qui est difficile à expliquer ou caché.' },
+  { word: 'NAVIRE', def: 'n.m. — Grand bateau destiné à la navigation maritime.' },
+  { word: 'NUAGES', def: 'n.m.pl. — Masses de gouttelettes ou cristaux de glace dans le ciel.' },
+  { word: 'OISEAUX', def: 'n.m.pl. — Vertébrés à plumes et ailes.' },
+  { word: 'ORANGES', def: 'n.f.pl. — Agrumes à chair juteuse et sucrée.' },
+  { word: 'OURAGAN', def: 'n.m. — Cyclone tropical aux vents extrêmement violents.' },
+  { word: 'PAIN', def: 'n.m. — Aliment de base à base de farine, d’eau, de levure et de sel.' },
+  { word: 'PALMIER', def: 'n.m. — Arbre tropical au tronc élancé et aux grandes palmes.' },
+  { word: 'PARADIS', def: 'n.m. — Lieu d’une beauté ou d’un bonheur parfait.' },
+  { word: 'PASSION', def: 'n.f. — Émotion intense ou goût très vif pour une activité.' },
+  { word: 'PAYSAGE', def: 'n.m. — Étendue naturelle ou aménagée visible d’un coup d’œil.' },
+  { word: 'PEINTRE', def: 'n.m. — Artiste qui pratique la peinture.' },
+  { word: 'PENSEES', def: 'n.f.pl. — Idées, réflexions ou fleurs des jardins.' },
+  { word: 'PICNICK', def: 'n.m. — Repas pris en plein air.' },
+  { word: 'PLUIES', def: 'n.f.pl. — Chutes d’eau condensée des nuages.' },
+  { word: 'POESIES', def: 'n.f.pl. — Œuvres poétiques.' },
+  { word: 'POISSON', def: 'n.m. — Vertébré aquatique muni de nageoires et de branchies.' },
+  { word: 'POMMIER', def: 'n.m. — Arbre fruitier produisant des pommes.' },
+  { word: 'PORTAIL', def: 'n.m. — Grande porte d’entrée d’une propriété ou d’un édifice.' },
+  { word: 'POTAGER', def: 'n.m. — Jardin consacré à la culture des légumes.' },
+  { word: 'POUSSIN', def: 'n.m. — Jeune oiseau qui vient d’éclore, notamment de la poule.' },
+  { word: 'PREMIER', def: 'adj. — Qui occupe le rang numéro un.' },
+  { word: 'PRINCES', def: 'n.m.pl. — Fils de souverain ou membres d’une famille princière.' },
+  { word: 'PROBLEME', def: 'n.m. — Question complexe ou difficulté à résoudre.' },
+  { word: 'PROMESS', def: 'n.f. — Engagement verbal ou moral de faire quelque chose.' },
+  { word: 'PYRAMID', def: 'n.f. — Monument à base polygonale et faces triangulaires.' },
+  { word: 'QUARTET', def: 'n.m. — Groupe de quatre musiciens ou pièce pour quatre voix/instruments.' },
+  { word: 'RACINES', def: 'n.f.pl. — Parties souterraines d’une plante fixant celle-ci au sol.' },
+  { word: 'RAISINS', def: 'n.m.pl. — Fruits de la vigne poussant en grappes.' },
+  { word: 'RECOLTE', def: 'n.f. — Action de cueillir ou de moissonner les cultures.' },
+  { word: 'REFLETS', def: 'n.m.pl. — Images renvoyées par une surface lisse ou l’eau.' },
+  { word: 'REGARDS', def: 'n.m.pl. — Façons de fixer ou d’observer quelque chose.' },
+  { word: 'REMPART', def: 'n.m. — Muraille fortifiée entourant une ville ou une place.' },
+  { word: 'REUNION', def: 'n.f. — Rassemblement de personnes pour échanger ou décider.' },
+  { word: 'REVEILS', def: 'n.m.pl. — Sorties du sommeil ou appareils sonores matinaux.' },
+  { word: 'RIVIERE', def: 'n.f. — Cours d’eau se jetant dans un autre cours d’eau ou un lac.' },
+  { word: 'ROCHERS', def: 'n.m.pl. — Grosses masses de pierre ou de roche.' },
+  { word: 'ROMANCE', def: 'n.f. — Histoire d’amour ou court poème chanté.' },
+  { word: 'ROULEAU', def: 'n.m. — Cylindre autour duquel s’enroule une matière souple.' },
+  { word: 'RUISSEAU', def: 'n.m. — Petit cours d’eau naturel.' },
+  { word: 'SABLONS', def: 'n.m.pl. — Sables fins ou terrains sablonneux.' },
+  { word: 'SAISONS', def: 'n.f.pl. — Divisions de l’année liées au climat et à l’astronomie.' },
+  { word: 'SALADES', def: 'n.f.pl. — Préparations culinaires à base de crudités ou laitues.' },
+  { word: 'SANGLER', def: 'v. — Attache solidement avec une sangle.' },
+  { word: 'SARDINE', def: 'n.f. — Petit poisson marin argenté très présent en Bretagne.' },
+  { word: 'SAVOURE', def: 'v. — Apprécie lentement un goût ou un moment agréable.' },
+  { word: 'SECRETS', def: 'n.m.pl. — Choses tenues cachées ou connues de peu de personnes.' },
+  { word: 'SENTIER', def: 'n.m. — Petit chemin étroit, souvent en forêt ou en montagne.' },
+  { word: 'SERPENT', def: 'n.m. — Reptile allongé sans pattes.' },
+  { word: 'SILENCE', def: 'n.m. — Absence de bruit ou calme profond.' },
+  { word: 'SOIREES', def: 'n.f.pl. — Moments de la soirée ou fêtes nocturnes.' },
+  { word: 'SOLDATS', def: 'n.m.pl. — Militaires du rang.' },
+  { word: 'SOMMETS', def: 'n.m.pl. — Points les plus élevés d’une montagne ou d’une courbe.' },
+  { word: 'SONNAGE', def: 'n.m. — Action de sonder ou d’explorer un milieu.' },
+  { word: 'SOURIRE', def: 'n.m. — Expression du visage marquée par une légère ouverture des lèvres et de la joie.' },
+  { word: 'SPECTRE', def: 'n.m. — Apparition fantomatique ou répartition d’ondes/couleurs.' },
+  { word: 'STATUES', def: 'n.f.pl. — Sculptures représentant un être vivant.' },
+  { word: 'SURPRIS', def: 'adj. — Étonné par un événement inattendu.' },
+  { word: 'TAMBOUR', def: 'n.m. — Instrument de percussion à membrane.' },
+  { word: 'TENTATE', def: 'n.f. — Action de tenter ou de séduire.' },
+  { word: 'TERRAIN', def: 'n.m. — Étendue de sol ou domaine d’action.' },
+  { word: 'TORRENT', def: 'n.m. — Cours d’eau rapide et impétueux en pente.' },
+  { word: 'TOURNES', def: 'v. — Fait pivoter ou change de direction.' },
+  { word: 'TRESORS', def: 'n.m.pl. — Richesses précieuses cachées ou accumulées.' },
+  { word: 'TROUPEAU', def: 'n.m. — Groupe d’animaux élevés ou déplacés ensemble.' },
+  { word: 'TULIPES', def: 'n.f.pl. — Fleurs printanières à corolle en coupe.' },
+  { word: 'UNIFORM', def: 'adj. — Qui a la même forme ou la même intensité partout.' },
+  { word: 'VACANCE', def: 'n.f. — Période de repos ou poste non pourvu.' },
+  { word: 'VAGUES', def: 'n.f.pl. — Ondulations de la surface de l’eau.' },
+  { word: 'VAISSEA', def: 'n.m. — Grand navire ou vaisseau sanguin.' },
+  { word: 'VALLEES', def: 'n.f.pl. — Dépressions allongées entre des reliefs.' },
+  { word: 'VAPEURS', def: 'n.f.pl. — Gaz issus de l’évaporation d’un liquide.' },
+  { word: 'VELOURS', def: 'n.m. — Tissu doux et épais couvert d’un fin duvet.' },
+  { word: 'VILLAGE', def: 'n.m. — Petite agglomération rurale.' },
+  { word: 'VIOLONS', def: 'n.m.pl. — Instruments à cordes frottées.' },
+  { word: 'VOYAGES', def: 'n.m.pl. — Déplacements lointains ou aventures.' },
+  { word: 'ZEBRES', def: 'n.m.pl. — Équidés rayés d’Afrique.' }
+].map(item => ({
+  word: item.word.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase(),
+  def: item.def
+})).filter(item => item.word.length === 7);
 
 const RAW_FRENCH_WORDS = `
 abaca abats abbes abces abime abois aboli abord about abris abuse abymes
@@ -2430,18 +2104,30 @@ zebre zele zenith zero zeste zigzag zinc zizanie zodiac
 zone zoologie zouave
 `;
 
-const frenchWords = new Set([
-  ...DICTIONARY_WITH_DEFS.map(d => d.word),
-  ...RAW_FRENCH_WORDS
-    .split(/\s+/)
-    .map(w => w.trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase())
-    .filter(w => /^[A-Z]{5}$/.test(w))
+const allNormalizedWords = RAW_FRENCH_WORDS
+  .split(/\s+/)
+  .map(w => w.trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase());
+
+const frenchWords5 = new Set([
+  ...DICTIONARY_5.map(d => d.word),
+  ...allNormalizedWords.filter(w => /^[A-Z]{5}$/.test(w))
+]);
+
+const frenchWords7 = new Set([
+  ...DICTIONARY_7.map(d => d.word),
+  ...allNormalizedWords.filter(w => /^[A-Z]{7}$/.test(w))
 ]);
 
 function renderWordle() {
-  const entry = DICTIONARY_WITH_DEFS[seed % DICTIONARY_WITH_DEFS.length];
+  const wordLen = state.wordleLength === 7 ? 7 : 5;
+  const dict = wordLen === 7 ? DICTIONARY_7 : DICTIONARY_5;
+  const validSet = wordLen === 7 ? frenchWords7 : frenchWords5;
+
+  const entry = dict[(seed + (wordLen === 7 ? 31 : 0)) % dict.length];
   state.word = entry.word;
   state.definition = entry.def;
+  state.wordLen = wordLen;
+  state.validSet = validSet;
   state.guesses = [];
   state.currentGuess = '';
   state.gameOver = false;
@@ -2450,11 +2136,30 @@ function renderWordle() {
   const wrap = document.createElement('div');
   wrap.className = 'wordle-wrap';
 
+  const lenBar = document.createElement('div');
+  lenBar.className = 'diff-bar';
+  [5, 7].forEach(len => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'diff-btn' + (wordLen === len ? ' active' : '');
+    btn.textContent = `${len} lettres`;
+    btn.addEventListener('click', () => {
+      if (state.wordleLength !== len) {
+        state.wordleLength = len;
+        render();
+      }
+    });
+    lenBar.appendChild(btn);
+  });
+
   const board = document.createElement('div');
   board.className = 'wordle-board';
-  for (let i = 0; i < 30; i++) {
+  board.style.gridTemplateColumns = `repeat(${wordLen}, minmax(36px, 46px))`;
+
+  for (let i = 0; i < 6 * wordLen; i++) {
     const tile = document.createElement('div');
     tile.className = 'wordle-tile';
+    if (wordLen === 7) tile.classList.add('len-7');
     board.appendChild(tile);
   }
 
@@ -2485,12 +2190,11 @@ function renderWordle() {
     keyboard.appendChild(rowEl);
   });
 
-  wrap.append(board, defBox, keyboard);
+  wrap.append(lenBar, board, defBox, keyboard);
   content.appendChild(wrap);
   state.board = board;
   state.keyboard = keyboard;
 
-  if (state.keyHandler) document.removeEventListener('keydown', state.keyHandler);
   state.keyHandler = (e) => {
     if (active !== 'wordle' || state.gameOver) return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -2502,10 +2206,12 @@ function renderWordle() {
     }
   };
   document.addEventListener('keydown', state.keyHandler);
+  setFeedback(`Mot de ${wordLen} lettres à trouver en 6 essais !`);
 }
 
 function handleWordleKey(key) {
   if (state.gameOver) return;
+  const len = state.wordLen || 5;
   if (key === '⌫') {
     if (state.currentGuess.length > 0) {
       state.currentGuess = state.currentGuess.slice(0, -1);
@@ -2517,28 +2223,30 @@ function handleWordleKey(key) {
     submitWordleGuess();
     return;
   }
-  if (state.currentGuess.length < 5 && /^[A-Z]$/.test(key)) {
+  if (state.currentGuess.length < len && /^[A-Z]$/.test(key)) {
     state.currentGuess += key;
     updateCurrentWordleRow();
   }
 }
 
 function updateCurrentWordleRow() {
+  const len = state.wordLen || 5;
   const row = state.guesses.length;
-  for (let i = 0; i < 5; i++) {
-    const tile = state.board.children[row * 5 + i];
+  for (let i = 0; i < len; i++) {
+    const tile = state.board.children[row * len + i];
     tile.textContent = state.currentGuess[i] || '';
     tile.classList.toggle('filled', Boolean(state.currentGuess[i]));
   }
 }
 
 function submitWordleGuess() {
+  const len = state.wordLen || 5;
   const word = state.currentGuess;
-  if (word.length !== 5) {
-    setFeedback('Le mot doit comporter 5 lettres.');
+  if (word.length !== len) {
+    setFeedback(`Le mot doit comporter ${len} lettres.`);
     return;
   }
-  if (!frenchWords.has(word)) {
+  if (!state.validSet.has(word)) {
     setFeedback(`« ${word} » n'est pas dans le dictionnaire du jeu.`);
     return;
   }
@@ -2548,20 +2256,20 @@ function submitWordleGuess() {
   state.currentGuess = '';
 
   const answer = state.word.split('');
-  const result = Array(5).fill('absent');
+  const result = Array(len).fill('absent');
 
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < len; i++) {
     if (word[i] === answer[i]) { result[i] = 'correct'; answer[i] = null; }
   }
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < len; i++) {
     if (result[i] !== 'correct') {
       const k = answer.indexOf(word[i]);
       if (k !== -1) { result[i] = 'present'; answer[k] = null; }
     }
   }
 
-  for (let i = 0; i < 5; i++) {
-    const tile = state.board.children[row * 5 + i];
+  for (let i = 0; i < len; i++) {
+    const tile = state.board.children[row * len + i];
     tile.textContent = word[i];
     tile.classList.add(result[i]);
 
@@ -2585,12 +2293,565 @@ function submitWordleGuess() {
     defBox.classList.remove('hidden');
   } else if (state.guesses.length === 6) {
     state.gameOver = true;
-    setFeedback(`Dommage ! Le mot du jour était ${state.word}.`);
+    setFeedback(`Dommage ! Le mot était ${state.word}.`);
     defBox.innerHTML = `<strong>📖 ${state.word}</strong> : ${state.definition}`;
     defBox.classList.remove('hidden');
   } else {
     setFeedback(`${6 - state.guesses.length} essai(s) restant(s).`);
   }
+}
+
+/* =========================================================
+   6. PUISSANCE 4 (2 JOUEURS OU ORDI : MOYEN & EXPERT)
+   ========================================================= */
+const P4_ROWS = 6;
+const P4_COLS = 7;
+
+function createEmptyP4Board() {
+  return Array.from({ length: P4_ROWS }, () => Array(P4_COLS).fill(0)); // 0 vide, 1 joueur 1 (rouge), 2 joueur 2 / IA (jaune)
+}
+
+function getP4AvailableRow(board, col) {
+  if (col < 0 || col >= P4_COLS) return -1;
+  for (let r = P4_ROWS - 1; r >= 0; r--) {
+    if (board[r][col] === 0) return r;
+  }
+  return -1;
+}
+
+function checkP4Winner(board) {
+  const dirs = [
+    [0, 1],
+    [1, 0],
+    [1, 1],
+    [1, -1]
+  ];
+  for (let r = 0; r < P4_ROWS; r++) {
+    for (let c = 0; c < P4_COLS; c++) {
+      const player = board[r][c];
+      if (!player) continue;
+      for (const [dr, dc] of dirs) {
+        const line = [[r, c]];
+        for (let k = 1; k < 4; k++) {
+          const nr = r + dr * k;
+          const nc = c + dc * k;
+          if (nr >= 0 && nr < P4_ROWS && nc >= 0 && nc < P4_COLS && board[nr][nc] === player) {
+            line.push([nr, nc]);
+          } else {
+            break;
+          }
+        }
+        if (line.length === 4) return { winner: player, cells: line };
+      }
+    }
+  }
+  const full = board.every(row => row.every(cell => cell !== 0));
+  return full ? { winner: 0, cells: [] } : null;
+}
+
+function scoreP4Window(windowArr, aiPlayer = 2, humanPlayer = 1) {
+  let score = 0;
+  const aiCount = windowArr.filter(v => v === aiPlayer).length;
+  const humCount = windowArr.filter(v => v === humanPlayer).length;
+  const emptyCount = windowArr.filter(v => v === 0).length;
+
+  if (aiCount === 4) score += 10000;
+  else if (aiCount === 3 && emptyCount === 1) score += 120;
+  else if (aiCount === 2 && emptyCount === 2) score += 18;
+
+  if (humCount === 3 && emptyCount === 1) score -= 140;
+  else if (humCount === 2 && emptyCount === 2) score -= 14;
+
+  return score;
+}
+
+function evaluateP4Position(board, aiPlayer = 2, humanPlayer = 1) {
+  let score = 0;
+  const centerCol = Math.floor(P4_COLS / 2);
+  let centerCount = 0;
+  for (let r = 0; r < P4_ROWS; r++) {
+    if (board[r][centerCol] === aiPlayer) centerCount++;
+  }
+  score += centerCount * 12;
+
+  // Horizontal
+  for (let r = 0; r < P4_ROWS; r++) {
+    for (let c = 0; c <= P4_COLS - 4; c++) {
+      score += scoreP4Window([board[r][c], board[r][c + 1], board[r][c + 2], board[r][c + 3]], aiPlayer, humanPlayer);
+    }
+  }
+  // Vertical
+  for (let c = 0; c < P4_COLS; c++) {
+    for (let r = 0; r <= P4_ROWS - 4; r++) {
+      score += scoreP4Window([board[r][c], board[r + 1][c], board[r + 2][c], board[r + 3][c]], aiPlayer, humanPlayer);
+    }
+  }
+  // Diagonale descendante
+  for (let r = 0; r <= P4_ROWS - 4; r++) {
+    for (let c = 0; c <= P4_COLS - 4; c++) {
+      score += scoreP4Window([board[r][c], board[r + 1][c + 1], board[r + 2][c + 2], board[r + 3][c + 3]], aiPlayer, humanPlayer);
+    }
+  }
+  // Diagonale montante
+  for (let r = 3; r < P4_ROWS; r++) {
+    for (let c = 0; c <= P4_COLS - 4; c++) {
+      score += scoreP4Window([board[r][c], board[r - 1][c + 1], board[r - 2][c + 2], board[r - 3][c + 3]], aiPlayer, humanPlayer);
+    }
+  }
+  return score;
+}
+
+function getOrderedP4Cols(board) {
+  const order = [3, 2, 4, 1, 5, 0, 6];
+  return order.filter(c => getP4AvailableRow(board, c) !== -1);
+}
+
+function chooseP4AIMove(board, difficulty) {
+  const validCols = getOrderedP4Cols(board);
+  if (validCols.length === 0) return -1;
+
+  // 1. Victoire immédiate ou blocage immédiat systématique
+  for (const col of validCols) {
+    const r = getP4AvailableRow(board, col);
+    board[r][col] = 2;
+    const win = checkP4Winner(board);
+    board[r][col] = 0;
+    if (win && win.winner === 2) return col;
+  }
+
+  for (const col of validCols) {
+    const r = getP4AvailableRow(board, col);
+    board[r][col] = 1;
+    const win = checkP4Winner(board);
+    board[r][col] = 0;
+    if (win && win.winner === 1) return col;
+  }
+
+  // Niveau MOYEN : évaluation 1 coup + légère part d'aléatoire pour rester humain
+  if (difficulty === 'moyen') {
+    let bestScore = -Infinity;
+    let candidates = [];
+    for (const col of validCols) {
+      const r = getP4AvailableRow(board, col);
+      board[r][col] = 2;
+      let sc = evaluateP4Position(board, 2, 1) + (Math.random() - 0.5) * 28;
+      // Pénaliser si le coup offre une victoire directe à l'adversaire au tour suivant
+      const oppCols = getOrderedP4Cols(board);
+      for (const oc of oppCols) {
+        const orow = getP4AvailableRow(board, oc);
+        board[orow][oc] = 1;
+        const ow = checkP4Winner(board);
+        board[orow][oc] = 0;
+        if (ow && ow.winner === 1) sc -= 500;
+      }
+      board[r][col] = 0;
+      if (sc > bestScore) {
+        bestScore = sc;
+        candidates = [col];
+      } else if (Math.abs(sc - bestScore) < 4) {
+        candidates.push(col);
+      }
+    }
+    return candidates[Math.floor(Math.random() * candidates.length)];
+  }
+
+  // Niveau EXPERT : Minimax avec élagage alpha-bêta (profondeur 6)
+  function minimax(b, depth, alpha, beta, maximizing) {
+    const res = checkP4Winner(b);
+    if (res) {
+      if (res.winner === 2) return 100000 + depth * 500;
+      if (res.winner === 1) return -100000 - depth * 500;
+      return 0;
+    }
+    if (depth === 0) {
+      return evaluateP4Position(b, 2, 1);
+    }
+
+    const cols = getOrderedP4Cols(b);
+    if (maximizing) {
+      let maxEval = -Infinity;
+      for (const col of cols) {
+        const r = getP4AvailableRow(b, col);
+        b[r][col] = 2;
+        const ev = minimax(b, depth - 1, alpha, beta, false);
+        b[r][col] = 0;
+        if (ev > maxEval) maxEval = ev;
+        if (ev > alpha) alpha = ev;
+        if (beta <= alpha) break;
+      }
+      return maxEval;
+    } else {
+      let minEval = Infinity;
+      for (const col of cols) {
+        const r = getP4AvailableRow(b, col);
+        b[r][col] = 1;
+        const ev = minimax(b, depth - 1, alpha, beta, true);
+        b[r][col] = 0;
+        if (ev < minEval) minEval = ev;
+        if (ev < beta) beta = ev;
+        if (beta <= alpha) break;
+      }
+      return minEval;
+    }
+  }
+
+  let bestScore = -Infinity;
+  let bestCol = validCols[0];
+  for (const col of validCols) {
+    const r = getP4AvailableRow(board, col);
+    board[r][col] = 2;
+    const score = minimax(board, 6, -Infinity, Infinity, false);
+    board[r][col] = 0;
+    if (score > bestScore) {
+      bestScore = score;
+      bestCol = col;
+    }
+  }
+  return bestCol;
+}
+
+function renderPuissance4() {
+  state.p4Board = createEmptyP4Board();
+  state.p4Turn = 1;
+  state.p4Over = false;
+  state.p4WinCells = [];
+
+  const wrap = document.createElement('div');
+  wrap.className = 'p4-wrap';
+
+  const controls = document.createElement('div');
+  controls.className = 'p4-controls';
+
+  const modeBar = document.createElement('div');
+  modeBar.className = 'diff-bar';
+
+  const aiBtn = document.createElement('button');
+  aiBtn.type = 'button';
+  aiBtn.className = 'diff-btn' + (state.p4Mode === 'ai' ? ' active' : '');
+  aiBtn.textContent = '🤖 Contre l’ordi';
+  aiBtn.addEventListener('click', () => {
+    state.p4Mode = 'ai';
+    render();
+  });
+
+  const pvpBtn = document.createElement('button');
+  pvpBtn.type = 'button';
+  pvpBtn.className = 'diff-btn' + (state.p4Mode === 'pvp' ? ' active' : '');
+  pvpBtn.textContent = '👥 À 2 joueurs';
+  pvpBtn.addEventListener('click', () => {
+    state.p4Mode = 'pvp';
+    render();
+  });
+
+  modeBar.append(aiBtn, pvpBtn);
+  controls.appendChild(modeBar);
+
+  if (state.p4Mode === 'ai') {
+    const diffBar = document.createElement('div');
+    diffBar.className = 'diff-bar';
+    [
+      { id: 'moyen', label: '🟠 Ordi Moyen' },
+      { id: 'expert', label: '🔴 Ordi Expert' }
+    ].forEach(lvl => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'diff-btn' + (state.p4Diff === lvl.id ? ' active' : '');
+      btn.textContent = lvl.label;
+      btn.addEventListener('click', () => {
+        if (state.p4Diff !== lvl.id) {
+          state.p4Diff = lvl.id;
+          render();
+        }
+      });
+      diffBar.appendChild(btn);
+    });
+    controls.appendChild(diffBar);
+  }
+
+  const colButtons = document.createElement('div');
+  colButtons.className = 'p4-col-buttons';
+  for (let c = 0; c < P4_COLS; c++) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'p4-drop-btn';
+    btn.textContent = '↓';
+    btn.setAttribute('aria-label', `Jouer colonne ${c + 1}`);
+    btn.addEventListener('click', () => handleP4Move(c));
+    colButtons.appendChild(btn);
+  }
+
+  const boardEl = document.createElement('div');
+  boardEl.className = 'p4-board';
+
+  for (let r = 0; r < P4_ROWS; r++) {
+    for (let c = 0; c < P4_COLS; c++) {
+      const slot = document.createElement('div');
+      slot.className = 'p4-slot';
+      slot.dataset.r = r;
+      slot.dataset.c = c;
+      slot.addEventListener('click', () => handleP4Move(c));
+      const disc = document.createElement('div');
+      disc.className = 'p4-disc';
+      slot.appendChild(disc);
+      boardEl.appendChild(slot);
+    }
+  }
+
+  wrap.append(controls, colButtons, boardEl);
+  content.appendChild(wrap);
+  state.p4BoardEl = boardEl;
+  updateP4View();
+
+  if (state.p4Mode === 'ai') {
+    setFeedback(`À toi de jouer (Jetons 🔴) contre l’ordi (${state.p4Diff === 'expert' ? 'Expert' : 'Moyen'}) !`);
+  } else {
+    setFeedback('Joueur 1 (🔴) commence !');
+  }
+}
+
+function updateP4View() {
+  if (!state.p4BoardEl) return;
+  const winSet = new Set((state.p4WinCells || []).map(([r, c]) => `${r},${c}`));
+  state.p4BoardEl.querySelectorAll('.p4-slot').forEach(slot => {
+    const r = Number(slot.dataset.r);
+    const c = Number(slot.dataset.c);
+    const val = state.p4Board[r][c];
+    const disc = slot.querySelector('.p4-disc');
+    disc.className = 'p4-disc';
+    if (val === 1) disc.classList.add('p1');
+    if (val === 2) disc.classList.add('p2');
+    if (winSet.has(`${r},${c}`)) disc.classList.add('win');
+  });
+}
+
+function handleP4Move(col) {
+  if (state.p4Over) return;
+  if (state.p4Mode === 'ai' && state.p4Turn === 2) return;
+
+  const row = getP4AvailableRow(state.p4Board, col);
+  if (row === -1) {
+    setFeedback('Cette colonne est pleine, choisis-en une autre !');
+    return;
+  }
+
+  state.p4Board[row][col] = state.p4Turn;
+  updateP4View();
+
+  const outcome = checkP4Winner(state.p4Board);
+  if (outcome) {
+    state.p4Over = true;
+    state.p4WinCells = outcome.cells;
+    updateP4View();
+    if (outcome.winner === 0) {
+      setFeedback('Match nul ! Grille pleine 🤝');
+    } else if (state.p4Mode === 'ai') {
+      setFeedback(outcome.winner === 1 ? 'Bravo ! Tu as battu l’ordi 🏆' : 'L’ordi a aligné 4 jetons ! Réessaie 🤖');
+    } else {
+      setFeedback(`Victoire du Joueur ${outcome.winner} (${outcome.winner === 1 ? '🔴' : '🟡'}) 🏆`);
+    }
+    return;
+  }
+
+  if (state.p4Mode === 'ai') {
+    state.p4Turn = 2;
+    setFeedback('L’ordi réfléchit...');
+    state.p4AiTimeout = setTimeout(() => {
+      if (active !== 'puissance4' || state.p4Over) return;
+      const aiCol = chooseP4AIMove(state.p4Board, state.p4Diff || 'moyen');
+      const aiRow = getP4AvailableRow(state.p4Board, aiCol);
+      if (aiRow !== -1) {
+        state.p4Board[aiRow][aiCol] = 2;
+        updateP4View();
+        const aiOutcome = checkP4Winner(state.p4Board);
+        if (aiOutcome) {
+          state.p4Over = true;
+          state.p4WinCells = aiOutcome.cells;
+          updateP4View();
+          if (aiOutcome.winner === 0) setFeedback('Match nul ! Grille pleine 🤝');
+          else setFeedback('L’ordi a aligné 4 jetons ! Réessaie 🤖');
+          return;
+        }
+      }
+      state.p4Turn = 1;
+      setFeedback('À toi de jouer (🔴) !');
+    }, 360);
+  } else {
+    state.p4Turn = state.p4Turn === 1 ? 2 : 1;
+    setFeedback(`Au tour du Joueur ${state.p4Turn} (${state.p4Turn === 1 ? '🔴' : '🟡'}) !`);
+  }
+}
+
+/* =========================================================
+   7. TIME'S UP DE LA COLOC
+   ========================================================= */
+const TIMES_UP_WORDS = [
+  'BOB L’ÉPONGE', 'PATRICK ÉTOILE', 'CARLOS TENTACULE', 'CAPRI-SUN', 'PEPE CHICKEN',
+  'LA BOB HOUSE', 'BIKINI BOTTOM', 'ANANA SOUS L’EAU', 'MARÉE HAUTE', 'COUP DE SOLEIL',
+  'SOIRÉE DÉGUISÉE', 'VAISSELLE EN RETARD', 'FRIGO MYSTÈRE', 'APÉRO DE COLOC', 'SIESTE AU SOLEIL',
+  'PHARE BRETON', 'CRÊPE BEURRE SALÉ', 'GOÉLAND RIEUR', 'PETIT-DÉJEUNER', 'BROSSE À DENTS',
+  'CLÉ PERDUE', 'MACHINE À LAVER', 'PLAYLIST DOUTEUSE', 'FOU RIRE NERVEUX', 'RÉVEIL MATINAL',
+  'PLAGE DE GALETS', 'SURFEUR DU DIMANCHE', 'CHÂTEAU DE SABLE', 'BULLE DE SAVON', 'PANCARTE EN BOIS',
+  'TOURNOI DE FLÉCHETTES', 'KARAOKE IMPROVISÉ', 'PIZZA BRÛLÉE', 'CAFÉ SERRÉ', 'COUVERTURE POLAIRE',
+  'BATAILLE D’OREILLERS', 'SESSION RÉVISIONS', 'DIMANCHE GUEULE DE BOIS', 'CHASSE AUX MÉDUSES', 'GRANDE MARÉE'
+];
+
+function renderTimesUp() {
+  const rand = mulberry32(seed + 1337);
+  const deck = [...TIMES_UP_WORDS];
+  for (let i = deck.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [deck[i], deck[j]] = [deck[j], deck[i]];
+  }
+
+  const duration = state.tuDuration || 45;
+  state.tu = {
+    deck,
+    index: 0,
+    score: 0,
+    skipped: 0,
+    timeLeft: duration,
+    running: false,
+    round: 1
+  };
+
+  const wrap = document.createElement('div');
+  wrap.className = 'tu-wrap';
+
+  const topBar = document.createElement('div');
+  topBar.className = 'tu-top-bar';
+
+  const durGroup = document.createElement('div');
+  durGroup.className = 'diff-bar';
+  [30, 45, 60].forEach(sec => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'diff-btn' + (duration === sec ? ' active' : '');
+    btn.textContent = `${sec}s`;
+    btn.addEventListener('click', () => {
+      if (state.tuDuration !== sec) {
+        state.tuDuration = sec;
+        render();
+      }
+    });
+    durGroup.appendChild(btn);
+  });
+
+  const statsEl = document.createElement('div');
+  statsEl.className = 'tu-stats';
+  statsEl.innerHTML = `
+    <span class="tu-pill">⏱️ <strong id="tu-time">${duration}s</strong></span>
+    <span class="tu-pill">✅ Score : <strong id="tu-score">0</strong></span>
+    <span class="tu-pill">⏭ Passés : <strong id="tu-skip">0</strong></span>
+  `;
+
+  topBar.append(durGroup, statsEl);
+
+  const cardEl = document.createElement('div');
+  cardEl.className = 'tu-card';
+  cardEl.innerHTML = `
+    <div class="tu-card-label">MOT À FAIRE DEVINER</div>
+    <div class="tu-word" id="tu-word">PRÊT ?</div>
+    <div class="tu-hint" id="tu-hint">Décris le mot sans le dire ni utiliser sa racine !</div>
+  `;
+
+  const btnsEl = document.createElement('div');
+  btnsEl.className = 'tu-btns';
+
+  const startBtn = document.createElement('button');
+  startBtn.type = 'button';
+  startBtn.className = 'button button-primary';
+  startBtn.id = 'tu-start-btn';
+  startBtn.textContent = '▶ Lancer le chrono';
+
+  const foundBtn = document.createElement('button');
+  foundBtn.type = 'button';
+  foundBtn.className = 'tu-btn tu-found';
+  foundBtn.id = 'tu-found-btn';
+  foundBtn.textContent = '✅ Trouvé (+1)';
+  foundBtn.disabled = true;
+
+  const passBtn = document.createElement('button');
+  passBtn.type = 'button';
+  passBtn.className = 'tu-btn tu-pass';
+  passBtn.id = 'tu-pass-btn';
+  passBtn.textContent = '⏭ Passer';
+  passBtn.disabled = true;
+
+  btnsEl.append(startBtn, foundBtn, passBtn);
+  wrap.append(topBar, cardEl, btnsEl);
+  content.appendChild(wrap);
+
+  function showCurrentWord() {
+    const tu = state.tu;
+    const wordEl = document.getElementById('tu-word');
+    const scoreEl = document.getElementById('tu-score');
+    const skipEl = document.getElementById('tu-skip');
+    if (scoreEl) scoreEl.textContent = String(tu.score);
+    if (skipEl) skipEl.textContent = String(tu.skipped);
+
+    if (!tu.running && tu.timeLeft === duration && tu.score === 0 && tu.skipped === 0) {
+      wordEl.textContent = 'APPUYE SUR LANCER';
+      return;
+    }
+    if (tu.index >= tu.deck.length) {
+      // Mélanger à nouveau si le paquet est épuisé
+      tu.index = 0;
+    }
+    wordEl.textContent = tu.deck[tu.index];
+  }
+
+  function startRound() {
+    const tu = state.tu;
+    clearInterval(state.tuTimer);
+    tu.running = true;
+    tu.timeLeft = duration;
+    startBtn.textContent = '↻ Nouvelle manche';
+    foundBtn.disabled = false;
+    passBtn.disabled = false;
+    document.getElementById('tu-time').textContent = `${tu.timeLeft}s`;
+    showCurrentWord();
+    setFeedback('C’est parti ! Fais deviner un max de mots avant le bip !');
+
+    state.tuTimer = setInterval(() => {
+      tu.timeLeft--;
+      const timeEl = document.getElementById('tu-time');
+      if (timeEl) timeEl.textContent = `${tu.timeLeft}s`;
+
+      if (tu.timeLeft <= 0) {
+        clearInterval(state.tuTimer);
+        state.tuTimer = null;
+        tu.running = false;
+        foundBtn.disabled = true;
+        passBtn.disabled = true;
+        document.getElementById('tu-word').textContent = 'TEMPS ÉCOULÉ !';
+        setFeedback(`Manche terminée ! Score : ${tu.score} mot(s) trouvé(s) 🏆`);
+      }
+    }, 1000);
+  }
+
+  startBtn.addEventListener('click', () => {
+    state.tu.score = 0;
+    state.tu.skipped = 0;
+    startRound();
+  });
+
+  foundBtn.addEventListener('click', () => {
+    const tu = state.tu;
+    if (!tu.running) return;
+    tu.score++;
+    tu.index++;
+    showCurrentWord();
+    setFeedback(`Bien joué ! ${tu.score} trouvé(s) — ${tu.timeLeft}s restantes.`);
+  });
+
+  passBtn.addEventListener('click', () => {
+    const tu = state.tu;
+    if (!tu.running) return;
+    tu.skipped++;
+    tu.index++;
+    showCurrentWord();
+    setFeedback('Mot passé ! Au suivant.');
+  });
 }
 
 /* =========================================================
@@ -2662,7 +2923,7 @@ function verify() {
     );
   }
 
-if (active === 'binary') {
+  if (active === 'binary') {
     const vals = state.inputs.map(x => x.textContent.trim());
     if (vals.includes('')) {
       setFeedback('Complète toutes les cases avec 0 ou 1 avant de vérifier !');
@@ -2732,7 +2993,6 @@ document.querySelectorAll('.game-tab').forEach(btn => btn.addEventListener('clic
 if (check) check.addEventListener('click', verify);
 if (reset) reset.addEventListener('click', render);
 render();
-
 
 /* =========================================================
    VISIONNEUSE PHOTO (LIGHTBOX) POUR COLOCS & SOUVENIRS

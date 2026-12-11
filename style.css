@@ -152,6 +152,12 @@ h1 span {
   transform: translateY(-3px);
 }
 
+.button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  transform: none;
+}
+
 .button-primary {
   background: var(--yellow);
   color: var(--deep);
@@ -356,7 +362,7 @@ h1 span {
   margin: auto;
 }
 
-.resident-card {
+.coloc-card {
   background: white;
   border-radius: 24px;
   overflow: hidden;
@@ -364,77 +370,24 @@ h1 span {
   transform: rotate(-1deg);
 }
 
-.resident-card:nth-child(2) {
+.coloc-card:nth-child(2) {
   transform: translateY(15px) rotate(1deg);
 }
 
-.portrait {
-  margin: 17px 17px 0;
-  height: 220px;
-  border-radius: 17px;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
-  gap: 7px;
-  color: #47727c;
-  border: 2px dashed #ffffffbb;
-}
-
-.portrait span {
-  font-size: 3rem;
-}
-
-.portrait small {
-  font-size: .65rem;
-  letter-spacing: 1.5px;
-  font-weight: 900;
-}
-
-.portrait-one {
-  background: linear-gradient(135deg, #ffe28a, #f8b86c);
-}
-
-.portrait-two {
-  background: linear-gradient(135deg, #ffc6c6, #f3a5ca);
-}
-
-.portrait-three {
-  background: linear-gradient(135deg, #aee9ec, #84c9e6);
-}
-
-.resident-info {
+.coloc-info {
   padding: 20px 24px 25px;
 }
 
-.role-tag {
-  display: inline-block;
-  padding: 5px 11px;
-  background: #e9f8f4;
-  color: #16858a;
-  border-radius: 30px;
-  font-size: .7rem;
-  font-weight: 900;
-}
-
-.resident-info h3 {
+.coloc-info h3 {
   font-size: 1.65rem;
-  margin: 10px 0 7px;
+  margin: 4px 0 7px;
 }
 
-.resident-info p {
+.coloc-info p {
   line-height: 1.6;
   color: #657d83;
-  font-size: .9rem;
-}
-
-.quote {
-  border-left: 3px solid #f5ca55;
-  padding-left: 12px;
-  color: #a16c24;
-  font-style: italic;
-  font-size: .85rem;
-  margin-top: 15px;
+  font-size: .95rem;
+  margin: 0;
 }
 
 .memory-section {
@@ -473,6 +426,7 @@ h1 span {
   border-radius: 14px;
   transform: rotate(-1deg);
   box-shadow: 0 12px 30px #003d4c55;
+  overflow: hidden;
 }
 
 .memory:nth-child(2) {
@@ -491,34 +445,6 @@ h1 span {
   grid-row: span 2;
 }
 
-.memory-placeholder {
-  min-height: 145px;
-  display: grid;
-  place-items: center;
-  font-size: 4rem;
-  border-radius: 8px;
-}
-
-.memory-large .memory-placeholder {
-  min-height: 330px;
-}
-
-.sunset {
-  background: linear-gradient(160deg, #ffc27d, #f38e9c 55%, #6ab6c2);
-}
-
-.party {
-  background: linear-gradient(135deg, #f8a7b9, #fbd875);
-}
-
-.food {
-  background: linear-gradient(135deg, #f7d58d, #8ed6bd);
-}
-
-.chaos {
-  background: linear-gradient(135deg, #a7dce8, #b8a7e8);
-}
-
 .memory figcaption {
   display: flex;
   flex-direction: column;
@@ -534,19 +460,6 @@ h1 span {
 .memory figcaption span {
   color: #71868b;
   font-size: .78rem;
-}
-
-.gallery-tip {
-  text-align: center;
-  color: #c7e9e9;
-  font-size: .8rem;
-  margin-top: 28px;
-}
-
-.gallery-tip code {
-  background: #ffffff20;
-  padding: 3px 6px;
-  border-radius: 5px;
 }
 
 /* =========================================================
@@ -586,7 +499,7 @@ h1 span {
 }
 
 .game-panel {
-  max-width: 850px;
+  max-width: 860px;
   margin: auto;
   padding: 30px;
   background: #fff;
@@ -670,7 +583,47 @@ h1 span {
   line-height: 1.5;
 }
 
-/* --- Grille Yakazu 9x9 (cases noires pleines) --- */
+/* --- Sélecteur de difficulté / options --- */
+.grid-game-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.diff-bar {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  background: #eaf6f3;
+  padding: 5px;
+  border-radius: 999px;
+  border: 1.5px solid #cde4de;
+}
+
+.diff-btn {
+  border: 0;
+  background: transparent;
+  color: #28616d;
+  padding: 7px 14px;
+  border-radius: 999px;
+  font: 800 0.84rem 'Nunito', sans-serif;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.diff-btn:hover:not(.active) {
+  background: rgba(8, 127, 157, 0.1);
+}
+
+.diff-btn.active {
+  background: #087f9d;
+  color: #ffffff;
+  box-shadow: 0 3px 0 #07566f;
+}
+
+/* --- Grille Yakazu 9x9 --- */
 .yakazu-board {
   display: grid;
   grid-template-columns: repeat(9, 40px);
@@ -709,7 +662,56 @@ h1 span {
   background: #143b4a;
 }
 
-/* --- Grille Binary (style tableau net) --- */
+/* --- Sudoku 9x9 --- */
+.sudoku-board {
+  display: grid;
+  grid-template-columns: repeat(9, 44px);
+  grid-template-rows: repeat(9, 44px);
+  border: 3px solid #103242;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #ffffff;
+  margin: 0 auto;
+  width: fit-content;
+}
+
+.sudoku-cell {
+  width: 44px;
+  height: 44px;
+  border: 1px solid #cbd5e1;
+  text-align: center;
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: #103242;
+  background: #ffffff;
+  outline: none;
+  padding: 0;
+}
+
+.sudoku-cell:focus {
+  background: #fef9c3;
+}
+
+.sudoku-cell.given,
+.sudoku-cell:disabled {
+  background: #e2eeea !important;
+  color: #103242 !important;
+  -webkit-text-fill-color: #103242 !important;
+  opacity: 1 !important;
+  font-weight: 800;
+}
+
+.sudoku-cell[data-c="2"],
+.sudoku-cell[data-c="5"] {
+  border-right: 2.5px solid #103242;
+}
+
+.sudoku-cell[data-r="2"],
+.sudoku-cell[data-r="5"] {
+  border-bottom: 2.5px solid #103242;
+}
+
+/* --- Grille Binary --- */
 .binary-board {
   display: grid;
   grid-template-columns: repeat(8, 42px);
@@ -752,7 +754,7 @@ h1 span {
   color: #d96b27;
 }
 
-/* --- Mots fléchés 8x8 façon journal --- */
+/* --- Mots fléchés 10x10 --- */
 .mf-container {
   display: flex;
   flex-direction: column;
@@ -763,6 +765,8 @@ h1 span {
 
 .mf-dir-bar {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   align-items: center;
   gap: 14px;
   font-size: .85rem;
@@ -789,74 +793,93 @@ h1 span {
 
 .mf-grid {
   display: grid;
-  gap: 2px;
-  background: #07566f;
-  padding: 4px;
-  border-radius: 10px;
+  border: 2px solid #2b2623;
+  background: #2b2623;
+  gap: 1px;
+  border-radius: 8px;
+  overflow: hidden;
+  margin: 0 auto;
+  width: fit-content;
+  max-width: 100%;
+  overflow-x: auto;
   box-shadow: 0 8px 20px #07566f22;
 }
 
 .mf-cell {
-  width: 64px;
-  height: 64px;
+  width: 58px;
+  height: 58px;
   position: relative;
+  box-sizing: border-box;
 }
 
 .mf-clue {
-  background: #dff2ec;
-  color: #123e4a;
-  padding: 4px;
+  background: #f3ead8;
+  color: #1f1b18;
+  padding: 2px 3px;
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 3px;
-  font-size: .58rem;
-  line-height: 1.1;
-  font-weight: 800;
-  text-align: left;
+  font-size: 8.5px;
+  line-height: 1.05;
+  font-weight: 700;
+  text-transform: uppercase;
+  overflow: hidden;
 }
 
 .mf-clue.mf-empty-block {
-  background: #07566f;
+  background: #103242;
+}
+
+.mf-double-clue {
+  justify-content: space-between;
+  padding: 1px 3px;
+}
+
+.mf-double-clue .mf-clue-item:first-child {
+  border-bottom: 1px solid rgba(43, 38, 35, 0.35);
+  padding-bottom: 1px;
 }
 
 .mf-clue-item {
   display: flex;
+  align-items: center;
   justify-content: space-between;
-  align-items: flex-end;
   gap: 2px;
-}
-
-.mf-clue-item + .mf-clue-item {
-  border-top: 1px dashed #9fc9bd;
-  padding-top: 2px;
+  width: 100%;
 }
 
 .mf-arrow {
-  color: #d37a18;
-  font-size: .8rem;
+  color: #b83227;
   font-weight: 900;
-  line-height: 1;
+  font-size: 10px;
   flex-shrink: 0;
 }
 
+.mf-corner-brand {
+  background: #2b2623;
+  color: #f3ead8;
+  text-align: center;
+  font-size: 9px;
+  letter-spacing: 0.06em;
+}
+
 .mf-letter {
-  background: #fff;
-  transition: background .15s;
+  background: #ffffff;
 }
 
 .mf-letter.mf-highlight {
-  background: #fff6cf;
+  background: #fff3c4;
 }
 
 .mf-letter input {
   width: 100%;
   height: 100%;
-  border: 0;
+  border: none;
   background: transparent;
   text-align: center;
-  font: 700 1.6rem 'Fredoka';
-  color: #07566f;
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: #1a1a1a;
   text-transform: uppercase;
   outline: none;
   cursor: pointer;
@@ -870,7 +893,7 @@ h1 span {
 .wordle-wrap {
   display: flex;
   flex-direction: column;
-  gap: 9px;
+  gap: 10px;
   align-items: center;
   width: 100%;
 }
@@ -888,9 +911,15 @@ h1 span {
   border-radius: 7px;
   display: grid;
   place-items: center;
-  font: 700 1.3rem 'Fredoka';
+  font: 700 1.25rem 'Fredoka';
   text-transform: uppercase;
   transition: transform .12s;
+}
+
+.wordle-tile.len-7 {
+  width: 40px;
+  height: 40px;
+  font-size: 1.05rem;
 }
 
 .wordle-tile.filled {
@@ -917,7 +946,7 @@ h1 span {
 }
 
 .wordle-def-box {
-  max-width: 420px;
+  max-width: 440px;
   background: #fff6d1;
   border: 2px solid #f0c64c;
   border-radius: 14px;
@@ -937,7 +966,7 @@ h1 span {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  margin-top: 10px;
+  margin-top: 8px;
   width: 100%;
   max-width: 440px;
 }
@@ -981,6 +1010,199 @@ h1 span {
 .wordle-key.absent {
   background: #82979a;
   color: #fff;
+}
+
+/* =========================================================
+   PUISSANCE 4
+   ========================================================= */
+.p4-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+}
+
+.p4-controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+.p4-col-buttons {
+  display: grid;
+  grid-template-columns: repeat(7, 48px);
+  gap: 6px;
+}
+
+.p4-drop-btn {
+  height: 30px;
+  border: 0;
+  border-radius: 8px;
+  background: #e3f3ef;
+  color: #07566f;
+  font-weight: 900;
+  font-size: 1rem;
+  cursor: pointer;
+  transition: background .15s, transform .12s;
+}
+
+.p4-drop-btn:hover {
+  background: var(--yellow);
+  transform: translateY(-2px);
+}
+
+.p4-board {
+  display: grid;
+  grid-template-columns: repeat(7, 48px);
+  grid-template-rows: repeat(6, 48px);
+  gap: 6px;
+  padding: 10px;
+  background: linear-gradient(160deg, #087f9d, #06536b);
+  border-radius: 16px;
+  border: 3px solid #053e52;
+  box-shadow: 0 10px 24px rgba(7, 86, 111, 0.25);
+}
+
+.p4-slot {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: #eef8f6;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  box-shadow: inset 0 3px 6px rgba(0, 0, 0, 0.22);
+}
+
+.p4-disc {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: transparent;
+  transition: transform .15s, background .15s;
+}
+
+.p4-disc.p1 {
+  background: radial-gradient(circle at 32% 30%, #ff9b91, #e63946 72%);
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.3);
+}
+
+.p4-disc.p2 {
+  background: radial-gradient(circle at 32% 30%, #fff199, #f4b400 72%);
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.3);
+}
+
+.p4-disc.win {
+  outline: 3px solid #ffffff;
+  transform: scale(1.08);
+}
+
+/* =========================================================
+   TIME'S UP
+   ========================================================= */
+.tu-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  max-width: 540px;
+}
+
+.tu-top-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+}
+
+.tu-stats {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.tu-pill {
+  background: #eef9f6;
+  border: 1.5px solid #cde4de;
+  color: #143b4a;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.tu-card {
+  width: 100%;
+  background: linear-gradient(155deg, #fff9e2, #fff0ba);
+  border: 2.5px solid #ebc352;
+  border-radius: 20px;
+  padding: 26px 20px;
+  text-align: center;
+  box-shadow: 0 10px 24px rgba(180, 124, 28, 0.14);
+}
+
+.tu-card-label {
+  font-size: 0.72rem;
+  font-weight: 900;
+  letter-spacing: 1.5px;
+  color: #b27d23;
+  margin-bottom: 10px;
+}
+
+.tu-word {
+  font-family: 'Fredoka', sans-serif;
+  font-size: clamp(1.6rem, 4vw, 2.4rem);
+  font-weight: 700;
+  color: #07566f;
+  margin-bottom: 8px;
+}
+
+.tu-hint {
+  font-size: 0.88rem;
+  color: #695a3c;
+}
+
+.tu-btns {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+.tu-btn {
+  padding: 12px 18px;
+  border-radius: 999px;
+  border: 0;
+  font: 800 0.9rem 'Nunito', sans-serif;
+  cursor: pointer;
+  transition: transform .15s, opacity .15s;
+}
+
+.tu-btn:hover:not(:disabled) {
+  transform: translateY(-2px);
+}
+
+.tu-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.tu-found {
+  background: #2a9d8f;
+  color: #ffffff;
+  box-shadow: 0 4px 0 #1d7066;
+}
+
+.tu-pass {
+  background: #e9c46a;
+  color: #143b4a;
+  box-shadow: 0 4px 0 #c49c3d;
 }
 
 /* =========================================================
@@ -1124,488 +1346,33 @@ h1 span {
 }
 
 /* =========================================================
-   RESPONSIVE TABLETTE & MOBILE
-   ========================================================= */
-@media (max-width: 850px) {
-  .hero-art {
-    right: -8%;
-    opacity: .65;
-    transform: scale(.8);
-    transform-origin: right center;
-  }
-  .resident-grid {
-    grid-template-columns: 1fr 1fr;
-  }
-  .resident-card:nth-child(3) {
-    grid-column: 1 / -1;
-    max-width: calc(50% - 11px);
-    justify-self: center;
-  }
-  .memory-grid {
-    grid-template-columns: 1fr 1fr;
-  }
-  .memory-large {
-    grid-row: span 1;
-  }
-  .memory-large .memory-placeholder {
-    min-height: 145px;
-  }
-}
-
-@media (max-width: 600px) {
-  .topbar {
-    padding: 18px 6vw;
-  }
-  .menu-toggle {
-    display: block;
-  }
-  .nav {
-    display: none;
-    position: absolute;
-    top: 65px;
-    left: 5%;
-    width: 90%;
-    padding: 18px;
-    background: #07566f;
-    border-radius: 16px;
-    flex-direction: column;
-    gap: 16px;
-  }
-  .nav.open {
-    display: flex;
-  }
-  .hero {
-    min-height: 760px;
-    padding: 125px 7vw 100px;
-    align-items: flex-start;
-  }
-  .hero-copy {
-    max-width: 100%;
-  }
-  .hero-art {
-    top: auto;
-    bottom: 35px;
-    right: 0;
-    width: 100%;
-    height: 300px;
-    opacity: .8;
-    transform: scale(.68);
-    transform-origin: bottom right;
-  }
-  .pineapple-house {
-    right: 25%;
-    bottom: 20px;
-  }
-  .sign {
-    bottom: 0;
-  }
-  .scroll-hint {
-    display: none;
-  }
-  .section {
-    padding: 75px 6vw;
-  }
-  .resident-grid, .rules-grid {
-    grid-template-columns: 1fr;
-  }
-  .resident-card, .resident-card:nth-child(2), .resident-card:nth-child(3) {
-    transform: none;
-    max-width: 420px;
-    width: 100%;
-    margin: auto;
-  }
-  .resident-card:nth-child(3) {
-    grid-column: auto;
-  }
-  .memory-grid {
-    grid-template-columns: 1fr 1fr;
-    gap: 12px;
-  }
-  .memory {
-    padding: 7px;
-  }
-  .memory-placeholder, .memory-large .memory-placeholder {
-    min-height: 120px;
-    font-size: 3rem;
-  }
-  .memory figcaption b {
-    font-size: .95rem;
-  }
-  .memory figcaption span {
-    font-size: .68rem;
-  }
-  .guestbook {
-    padding: 28px 24px;
-    flex-direction: column;
-    align-items: flex-start;
-    margin-top: 50px;
-  }
-  .stamp {
-    align-self: flex-end;
-    width: 90px;
-    height: 90px;
-    font-size: .8rem;
-  }
-  .intro-strip {
-    gap: 10px;
-    font-size: .78rem;
-  }
-  .intro-strip i {
-    display: none;
-  }
-  .game-panel {
-    padding: 20px 13px;
-  }
-  .game-top h3 {
-    font-size: 1.6rem;
-  }
-  .yakazu-board {
-    grid-template-columns: repeat(9, 32px);
-  }
-  .yakazu-cell {
-    width: 32px;
-    height: 32px;
-    font-size: 1rem;
-  }
-  .binary-board {
-    grid-template-columns: repeat(8, 35px);
-  }
-  .binary-box {
-    width: 35px;
-    height: 35px;
-    font-size: 1.05rem;
-  }
-  .mf-grid {
-    grid-template-columns: repeat(8, 39px) !important;
-  }
-  .mf-cell {
-    width: 39px;
-    height: 39px;
-  }
-  .mf-clue {
-    font-size: .42rem;
-    padding: 1px;
-  }
-  .mf-letter input {
-    font-size: 1.1rem;
-  }
-  .wordle-board {
-    grid-template-columns: repeat(5, 42px);
-  }
-  .wordle-tile {
-    width: 42px;
-    height: 42px;
-  }
-  .wordle-key {
-    height: 38px;
-    font-size: .78rem;
-  }
-}
-
-/* =========================================================
-   SUDOKU 9x9
-   ========================================================= */
-.sudoku-board {
-  display: grid;
-  grid-template-columns: repeat(9, 44px);
-  grid-template-rows: repeat(9, 44px);
-  border: 3px solid #103242;
-  border-radius: 10px;
-  overflow: hidden;
-  background: #ffffff;
-  margin: 0 auto;
-  width: fit-content;
-}
-
-.sudoku-cell {
-  width: 44px;
-  height: 44px;
-  border: 1px solid #cbd5e1;
-  text-align: center;
-  font-size: 1.15rem;
-  font-weight: 700;
-  color: #103242;
-  background: #ffffff;
-  outline: none;
-  padding: 0;
-}
-
-.sudoku-cell:focus {
-  background: #fef9c3;
-}
-
-.sudoku-cell.given,
-.sudoku-cell:disabled {
-  background: #e2eeea !important;
-  color: #103242 !important;
-  -webkit-text-fill-color: #103242 !important;
-  opacity: 1 !important;
-  font-weight: 800;
-}
-
-/* Bordures épaisses des blocs 3x3 */
-.sudoku-cell[data-c="2"],
-.sudoku-cell[data-c="5"] {
-  border-right: 2.5px solid #103242;
-}
-
-.sudoku-cell[data-r="2"],
-.sudoku-cell[data-r="5"] {
-  border-bottom: 2.5px solid #103242;
-}
-
-/* =========================================================
-   MOTS FLÉCHÉS 10x10 RESPONSIVE
-   ========================================================= */
-.mf-grid {
-  display: grid;
-  border: 2.5px solid #103242;
-  border-radius: 8px;
-  overflow: hidden;
-  margin: 0 auto;
-  width: fit-content;
-  max-width: 100%;
-  overflow-x: auto;
-}
-
-.mf-cell {
-  width: 56px;
-  height: 56px;
-  border: 1px solid #94a3b8;
-  position: relative;
-  box-sizing: border-box;
-}
-
-.mf-clue {
-  background: #e2eeea;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  padding: 2px 3px;
-  font-size: 0.56rem;
-  line-height: 1.05;
-  font-weight: 700;
-  color: #103242;
-  overflow: hidden;
-}
-
-.mf-clue.mf-empty-block {
-  background: #103242;
-}
-
-.mf-clue-item {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 2px;
-}
-
-.mf-clue-item + .mf-clue-item {
-  border-top: 1px solid #94a3b8;
-  margin-top: 1px;
-  padding-top: 1px;
-}
-
-.mf-arrow {
-  font-weight: 900;
-  color: #0f766e;
-  flex-shrink: 0;
-}
-
-.mf-letter input {
-  width: 100%;
-  height: 100%;
-  border: none;
-  text-align: center;
-  font-size: 1.2rem;
-  font-weight: 800;
-  text-transform: uppercase;
-  color: #103242;
-  background: transparent;
-  outline: none;
-  padding: 0;
-}
-
-.mf-letter.mf-highlight {
-  background: #fef9c3;
-}
-
-/* =========================================================
-   PUZZLES ÉCHECS (SÉRIE DE 5 FAÇON CHESS.COM)
-   ========================================================= */
-.chess-wrap {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 12px;
-}
-
-.chess-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  width: 100%;
-  max-width: 400px;
-  gap: 10px;
-  font-weight: 700;
-  color: #103242;
-}
-
-.chess-dots {
-  display: flex;
-  gap: 6px;
-}
-
-.chess-dot {
-  width: 26px;
-  height: 26px;
-  border-radius: 50%;
-  background: #e2eeea;
-  border: 2px solid #94a3b8;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 0.78rem;
-  font-weight: 800;
-  color: #103242;
-}
-
-.chess-dot.current {
-  border-color: #0f766e;
-  background: #fef9c3;
-  transform: scale(1.1);
-}
-
-.chess-dot.solved {
-  background: #10b981;
-  border-color: #047857;
-  color: #ffffff;
-}
-
-.chess-dot.failed {
-  background: #ef4444;
-  border-color: #b91c1c;
-  color: #ffffff;
-}
-
-.chess-turn-badge {
-  background: #103242;
-  color: #ffffff;
-  padding: 4px 10px;
-  border-radius: 999px;
-  font-size: 0.82rem;
-}
-
-.chess-board {
-  display: grid;
-  grid-template-columns: repeat(8, 48px);
-  grid-template-rows: repeat(8, 48px);
-  border: 3px solid #103242;
-  border-radius: 8px;
-  overflow: hidden;
-  user-select: none;
-}
-
-.chess-sq {
-  width: 48px;
-  height: 48px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 2.1rem;
-  cursor: pointer;
-  position: relative;
-  transition: background 0.12s;
-}
-
-.chess-sq.light {
-  background: #f0f7f4;
-}
-
-.chess-sq.dark {
-  background: #5b9a8b;
-}
-
-.chess-sq.selected {
-  background: #fde047 !important;
-}
-
-.chess-sq.last-move {
-  box-shadow: inset 0 0 0 3px rgba(250, 204, 21, 0.85);
-}
-
-.chess-sq.hint-sq {
-  box-shadow: inset 0 0 0 4px #f97316;
-}
-
-.chess-piece {
-  line-height: 1;
-  pointer-events: none;
-}
-
-.chess-piece.white {
-  color: #ffffff;
-  text-shadow: 0 1px 2px #0f172a, 0 0 2px #0f172a;
-}
-
-.chess-piece.black {
-  color: #0f172a;
-  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.4);
-}
-
-.chess-actions {
-  display: flex;
-  gap: 8px;
-}
-
-.chess-btn {
-  padding: 6px 12px;
-  border-radius: 8px;
-  border: 1.5px solid #103242;
-  background: #e2eeea;
-  color: #103242;
-  font-weight: 700;
-  cursor: pointer;
-  font-size: 0.85rem;
-}
-
-.chess-btn:hover {
-  background: #cbd5e1;
-}
-
-/* =========================================================
    PHOTOS PORTRAITS & GALERIE SOUVENIRS
-   ========================================================= */
-/* =========================================================
-   IMAGES ENTIÈRES ET FIGÉES DANS LEUR CADRE
    ========================================================= */
 .portrait-photo {
   display: block;
   width: calc(100% - 34px);
   height: 220px;
   margin: 17px 17px 0;
-  object-fit: contain;       /* Affiche toute l'image sans la couper */
-  object-position: center;   /* Centre l'image dans son cadre */
-  background: #e2eeea;       /* Fond doux si la photo est plus étroite que le cadre */
+  object-fit: contain;
+  object-position: center;
+  background: #e2eeea;
   border-radius: 17px;
   transform: none !important;
   transition: none !important;
-}
-
-.memory-card {
-  overflow: hidden;          /* Empêche tout débordement hors du cadre */
+  cursor: zoom-in;
 }
 
 .memory-photo {
   display: block;
   width: 100%;
   height: 180px;
-  object-fit: contain;       /* Affiche toute la photo souvenir en entier */
+  object-fit: contain;
   object-position: center;
   background: #e2eeea;
   border-radius: 8px;
   transform: none !important;
   transition: none !important;
+  cursor: zoom-in;
 }
 
 .memory-photo:hover,
@@ -1614,13 +1381,8 @@ h1 span {
 }
 
 /* =========================================================
-   VISIONNEUSE PLEIN ÉCRAN (LIGHTBOX) & GALERIE CLIQUABLE
+   VISIONNEUSE PLEIN ÉCRAN (LIGHTBOX)
    ========================================================= */
-.portrait-photo,
-.memory-photo {
-  cursor: zoom-in;
-}
-
 .lightbox {
   position: fixed;
   inset: 0;
@@ -1650,7 +1412,7 @@ h1 span {
   max-height: 78vh;
   width: auto;
   height: auto;
-  object-fit: contain; /* Photo affichée en entier, jamais coupée */
+  object-fit: contain;
   border-radius: 12px;
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
   background: #0d2633;
@@ -1864,122 +1626,204 @@ h1 span {
 }
 
 /* =========================================================
-   SÉLECTEUR DE DIFFICULTÉ (YAKAZU & SUDOKU)
+   RESPONSIVE TABLETTE & MOBILE
    ========================================================= */
-.grid-game-container {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 14px;
+@media (max-width: 850px) {
+  .hero-art {
+    right: -8%;
+    opacity: .65;
+    transform: scale(.8);
+    transform-origin: right center;
+  }
+  .resident-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+  .coloc-card:nth-child(3) {
+    grid-column: 1 / -1;
+    max-width: calc(50% - 11px);
+    justify-self: center;
+  }
+  .memory-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+  .memory-large {
+    grid-row: span 1;
+  }
 }
 
-.diff-bar {
-  display: inline-flex;
-  gap: 8px;
-  background: #eaf6f3;
-  padding: 5px;
-  border-radius: 999px;
-  border: 1.5px solid #cde4de;
+@media (max-width: 600px) {
+  .topbar {
+    padding: 18px 6vw;
+  }
+  .menu-toggle {
+    display: block;
+  }
+  .nav {
+    display: none;
+    position: absolute;
+    top: 65px;
+    left: 5%;
+    width: 90%;
+    padding: 18px;
+    background: #07566f;
+    border-radius: 16px;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .nav.open {
+    display: flex;
+  }
+  .hero {
+    min-height: 760px;
+    padding: 125px 7vw 100px;
+    align-items: flex-start;
+  }
+  .hero-copy {
+    max-width: 100%;
+  }
+  .hero-art {
+    top: auto;
+    bottom: 35px;
+    right: 0;
+    width: 100%;
+    height: 300px;
+    opacity: .8;
+    transform: scale(.68);
+    transform-origin: bottom right;
+  }
+  .pineapple-house {
+    right: 25%;
+    bottom: 20px;
+  }
+  .sign {
+    bottom: 0;
+  }
+  .scroll-hint {
+    display: none;
+  }
+  .section {
+    padding: 75px 6vw;
+  }
+  .resident-grid, .rules-grid {
+    grid-template-columns: 1fr;
+  }
+  .coloc-card, .coloc-card:nth-child(2), .coloc-card:nth-child(3) {
+    transform: none;
+    max-width: 420px;
+    width: 100%;
+    margin: auto;
+  }
+  .coloc-card:nth-child(3) {
+    grid-column: auto;
+  }
+  .memory-grid {
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+  .memory {
+    padding: 7px;
+  }
+  .memory figcaption b {
+    font-size: .95rem;
+  }
+  .memory figcaption span {
+    font-size: .68rem;
+  }
+  .guestbook {
+    padding: 28px 24px;
+    flex-direction: column;
+    align-items: flex-start;
+    margin-top: 50px;
+  }
+  .stamp {
+    align-self: flex-end;
+    width: 90px;
+    height: 90px;
+    font-size: .8rem;
+  }
+  .intro-strip {
+    gap: 10px;
+    font-size: .78rem;
+  }
+  .intro-strip i {
+    display: none;
+  }
+  .game-panel {
+    padding: 20px 13px;
+  }
+  .game-top h3 {
+    font-size: 1.6rem;
+  }
+  .yakazu-board {
+    grid-template-columns: repeat(9, 32px);
+  }
+  .yakazu-cell {
+    width: 32px;
+    height: 32px;
+    font-size: 1rem;
+  }
+  .sudoku-board {
+    grid-template-columns: repeat(9, 32px);
+    grid-template-rows: repeat(9, 32px);
+  }
+  .sudoku-cell {
+    width: 32px;
+    height: 32px;
+    font-size: 0.95rem;
+  }
+  .binary-board {
+    grid-template-columns: repeat(8, 35px);
+  }
+  .binary-box {
+    width: 35px;
+    height: 35px;
+    font-size: 1.05rem;
+  }
+  .mf-grid {
+    grid-template-columns: repeat(10, 32px) !important;
+  }
+  .mf-cell {
+    width: 32px;
+    height: 32px;
+  }
+  .mf-clue {
+    font-size: 6px;
+    padding: 1px;
+  }
+  .mf-letter input {
+    font-size: 0.95rem;
+  }
+  .wordle-board {
+    grid-template-columns: repeat(5, 42px);
+  }
+  .wordle-tile {
+    width: 42px;
+    height: 42px;
+  }
+  .wordle-tile.len-7 {
+    width: 36px;
+    height: 36px;
+    font-size: 0.95rem;
+  }
+  .wordle-key {
+    height: 38px;
+    font-size: .78rem;
+  }
+  .p4-col-buttons,
+  .p4-board {
+    grid-template-columns: repeat(7, 38px);
+  }
+  .p4-board {
+    grid-template-rows: repeat(6, 38px);
+    gap: 4px;
+    padding: 8px;
+  }
+  .p4-slot {
+    width: 38px;
+    height: 38px;
+  }
+  .p4-disc {
+    width: 31px;
+    height: 31px;
+  }
 }
-
-.diff-btn {
-  border: 0;
-  background: transparent;
-  color: #28616d;
-  padding: 7px 16px;
-  border-radius: 999px;
-  font: 800 0.84rem 'Nunito', sans-serif;
-  cursor: pointer;
-  transition: all 0.15s;
-}
-
-.diff-btn:hover:not(.active) {
-  background: rgba(8, 127, 157, 0.1);
-}
-
-.diff-btn.active {
-  background: #087f9d;
-  color: #ffffff;
-  box-shadow: 0 3px 0 #07566f;
-}
-
-/* === STYLE JOURNAL POUR LES MOTS FLÉCHÉS === */
-.mf-grid {
-  border: 2px solid #2b2623;
-  background: #2b2623;
-  gap: 1px;
-}
-
-.mf-cell {
-  width: 58px;
-  height: 58px;
-  box-sizing: border-box;
-}
-
-.mf-clue {
-  background: #f3ead8;
-  color: #1f1b18;
-  padding: 2px 3px;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  font-size: 8.5px;
-  line-height: 1.05;
-  font-weight: 700;
-  text-transform: uppercase;
-  overflow: hidden;
-}
-
-.mf-double-clue {
-  justify-content: space-between;
-  padding: 1px 3px;
-}
-
-.mf-double-clue .mf-clue-item:first-child {
-  border-bottom: 1px solid rgba(43, 38, 35, 0.35);
-  padding-bottom: 1px;
-}
-
-.mf-clue-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 2px;
-  width: 100%;
-}
-
-.mf-arrow {
-  color: #b83227;
-  font-weight: 900;
-  font-size: 10px;
-  flex-shrink: 0;
-}
-
-.mf-corner-brand {
-  background: #2b2623;
-  color: #f3ead8;
-  text-align: center;
-  font-size: 9px;
-  letter-spacing: 0.06em;
-}
-
-.mf-letter {
-  background: #ffffff;
-}
-
-.mf-letter.mf-highlight {
-  background: #fff3c4;
-}
-
-.mf-letter input {
-  width: 100%;
-  height: 100%;
-  border: none;
-  background: transparent;
-  text-align: center;
-  font-size: 1.25rem;
-  font-weight: 800;
-  color: #1a1a1a;
-  text-transform: uppercase;
-}
-
